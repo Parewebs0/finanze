@@ -65,7 +65,7 @@ describe("menu bar window figures", () => {
     expect(plain(hero?.value)).toBe("40 €")
     expect(hero?.detail).toBe("al día hasta el 31")
     expect(hero?.progress).toBe(0.75)
-    expect(plain(hero?.usual)).toBe("2.000 € en un mes normal")
+    expect(plain(hero?.usual)).toBe("sueles gastar 2.000 €")
   })
 
   it("says how much the month is over", () => {
@@ -86,11 +86,12 @@ describe("menu bar window figures", () => {
     expect(hero?.usual).toBe("")
   })
 
-  it("shows the two tightest budgets", () => {
+  it("shows the budgets, the tightest first", () => {
     const { budgets } = buildPanelModel(data(), options)
     expect(budgets.map(b => [b.name, plain(b.detail), b.over])).toEqual([
       ["Restaurantes", "12 € de más", true],
       ["Transporte", "quedan 60 €", false],
+      ["Deporte", "quedan 30 €", false],
     ])
   })
 

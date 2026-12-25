@@ -12,7 +12,7 @@ export function RestrictedRegionScreen() {
     <div
       data-testid="region-restricted-screen"
       className={`min-h-screen flex items-center justify-center p-4 select-none ${
-        isLight ? "bg-white" : "bg-black"
+        isLight ? "bg-white" : "bg-canvas"
       }`}
     >
       <motion.div

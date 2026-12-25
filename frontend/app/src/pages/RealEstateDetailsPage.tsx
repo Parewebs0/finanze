@@ -267,7 +267,7 @@ export default function RealEstateDetailsPage() {
           <Button
             onClick={handleEdit}
             size="icon"
-            className="bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black h-8 w-8"
+            className="bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black h-8 w-8 mac:bg-action mac:text-white mac:hover:bg-action/90"
           >
             <Edit className="w-4 h-4" />
           </Button>

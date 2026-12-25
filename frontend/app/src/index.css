@@ -24,6 +24,24 @@
     --input: 240 5.9% 90%;
     --ring: 240 10% 3.9%;
     --radius: 0.5rem;
+    /* Behind every page */
+    --canvas: 240 4.8% 95.9%;
+    /* Main button and switches */
+    --action: 240 5.9% 10%;
+    --action-foreground: 0 0% 98%;
+    /* Selected row or segment */
+    --selection: 240 5.9% 90%;
+    --gray-50: 250 250 250;
+    --gray-100: 244 244 245;
+    --gray-200: 228 228 231;
+    --gray-300: 212 212 216;
+    --gray-400: 161 161 170;
+    --gray-500: 113 113 122;
+    --gray-600: 82 82 91;
+    --gray-700: 63 63 70;
+    --gray-800: 39 39 42;
+    --gray-900: 24 24 27;
+    --gray-950: 9 9 11;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -56,11 +74,28 @@
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
+    --canvas: 0 0% 0%;
+    --action: 0 0% 100%;
+    --action-foreground: 0 0% 0%;
+    --selection: 240 3.7% 15.9%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+  }
+}
+
+@layer components {
+  /* Groups of macOS are a tint without a frame. It has the lowest priority, so a
+   * card with its own border color keeps it. */
+  :where(html.mac) .card-surface {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :where(html.mac) .card-surface .card-surface {
+    background-color: hsl(var(--muted) / 0.55);
   }
 }
 

@@ -126,7 +126,7 @@ function LayoutContent({ children }: LayoutProps) {
   return (
     <>
       <BackButtonHandler />
-      <div className="flex h-screen h-[100svh] min-h-0 overflow-hidden bg-gray-50 dark:bg-black text-gray-900 dark:text-gray-100">
+      <div className="flex h-screen h-[100svh] min-h-0 overflow-hidden bg-gray-50 mac:bg-canvas dark:bg-canvas text-gray-900 dark:text-gray-100">
         {!isNarrowView && <Sidebar />}
         <main
           ref={scrollRootRef}

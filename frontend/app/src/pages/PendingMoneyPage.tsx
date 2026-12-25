@@ -631,7 +631,7 @@ export default function PendingMoneyPage() {
         className={cn(
           "p-4 border rounded-lg",
           isInactive
-            ? "opacity-60 bg-gray-50 dark:bg-black"
+            ? "opacity-60 bg-gray-50 dark:bg-canvas"
             : "bg-card shadow-sm",
         )}
       >
@@ -878,7 +878,7 @@ export default function PendingMoneyPage() {
                     clickable && toggleCategoryFilter(entry.category!)
                   }
                 >
-                  <div className="absolute inset-0 dark:bg-black opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
+                  <div className="absolute inset-0 dark:bg-canvas opacity-0 group-hover:opacity-10 transition-opacity duration-200"></div>
                 </div>
               )
             })}
@@ -1191,7 +1191,7 @@ export default function PendingMoneyPage() {
           <Button
             onClick={openCreateDialog}
             size="sm"
-            className="flex items-center gap-2 bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black"
+            className="flex items-center gap-2 bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black mac:bg-action mac:text-white mac:hover:bg-action/90"
           >
             <Plus size={16} />
           </Button>

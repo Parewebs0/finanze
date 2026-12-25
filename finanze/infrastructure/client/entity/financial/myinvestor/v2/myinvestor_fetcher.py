@@ -1970,7 +1970,7 @@ class MyInvestorFetcherV2(FinancialEntityFetcher):
                         initial_investment=initial_investment,
                         average_buy_price=round(
                             standard_initial_investment / shares,
-                            4,
+                            8,  # Times thousands of shares, 4 is off by cents
                         ),  # averageCost
                         market_value=round(market_value, 4),
                         type=FundType.MUTUAL_FUND,

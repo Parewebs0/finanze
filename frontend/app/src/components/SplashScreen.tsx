@@ -93,7 +93,7 @@ export default function SplashScreen() {
   return (
     <div
       className={`select-none min-h-screen flex flex-col items-center justify-center ${
-        isLight ? "bg-white" : "bg-black"
+        isLight ? "bg-white" : "bg-canvas"
       }`}
     >
       <img

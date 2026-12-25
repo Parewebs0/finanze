@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge"
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner"
 import { FormattedMarketValue } from "@/components/ui/FormattedMarketValue"
 import { InvestmentPerformanceIndicator } from "@/components/ui/InvestmentPerformanceIndicator"
+import { gainSinceEntry } from "@/utils/fundGains"
 import { getColorForName, getCurrencySymbol, cn } from "@/lib/utils"
 import { fadeListContainer, fadeListItem } from "@/lib/animations"
 import { InvestmentDistributionChart } from "@/components/InvestmentDistributionChart"
@@ -647,6 +648,28 @@ function FundsInvestmentPageContent({
     )
   }, [displayPositions])
 
+  // Every fund counts from the day the money entered it; without transfers, that
+  // is the total gain
+  const totalSinceEntry = useMemo(() => {
+    if (!displayPositions.some(position => gainSinceEntry(position)))
+      return null
+    return displayPositions.reduce((sum, position) => {
+      const amount =
+        gainSinceEntry(position)?.amount ??
+        position.originalValue - (position.initialInvestment || 0)
+      const converted =
+        exchangeRates && position.currency !== settings.general.defaultCurrency
+          ? convertCurrency(
+              amount,
+              position.currency,
+              settings.general.defaultCurrency,
+              exchangeRates,
+            )
+          : amount
+      return sum + converted
+    }, 0)
+  }, [displayPositions, exchangeRates, settings.general.defaultCurrency])
+
   const totalFundValue = useMemo(() => {
     return displayPositions.reduce(
       (sum, position) => sum + (position.value || 0),
@@ -908,7 +931,10 @@ function FundsInvestmentPageContent({
                                 ),
                               },
                               {
-                                label: t.investments.sortAbsoluteGain,
+                                label:
+                                  totalSinceEntry !== null
+                                    ? t.investments.gainTotal
+                                    : t.investments.sortAbsoluteGain,
                                 value: `${totalValue - totalInitialInvestment >= 0 ? "+" : ""}${formatCurrency(
                                   totalValue - totalInitialInvestment,
                                   locale,
@@ -919,6 +945,22 @@ function FundsInvestmentPageContent({
                                     ? "text-green-500"
                                     : "text-red-500",
                               },
+                              ...(totalSinceEntry !== null
+                                ? [
+                                    {
+                                      label: t.investments.gainSinceEntry,
+                                      value: `${totalSinceEntry >= 0 ? "+" : ""}${formatCurrency(
+                                        totalSinceEntry,
+                                        locale,
+                                        settings.general.defaultCurrency,
+                                      )}`,
+                                      valueClassName:
+                                        totalSinceEntry >= 0
+                                          ? "text-green-500"
+                                          : "text-red-500",
+                                    },
+                                  ]
+                                : []),
                             ]
                           : []),
                       ],
@@ -1039,6 +1081,7 @@ function FundsInvestmentPageContent({
 
                 const infoSheetUrl = position.infoSheetUrl?.trim()
                 const isExpanded = expandedCards[item.key] ?? false
+                const sinceEntry = gainSinceEntry(position)
                 const isFundSelected =
                   selectedFund?.key === getFundAssetKey(position)
 
@@ -1292,6 +1335,19 @@ function FundsInvestmentPageContent({
                               locale={locale}
                               className="justify-end"
                             />
+                            {sinceEntry && (
+                              <div
+                                className="flex items-center justify-end gap-1 text-xs text-muted-foreground"
+                                title={t.investments.gainSinceEntryHint}
+                              >
+                                {t.investments.inThisFund}
+                                <InvestmentPerformanceIndicator
+                                  value={sinceEntry.pct}
+                                  locale={locale}
+                                  className="text-xs"
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
                         <ChevronDown
@@ -1392,7 +1448,9 @@ function FundsInvestmentPageContent({
                                 {position.formattedGainLossAmount && (
                                   <div>
                                     <div className="text-xs text-muted-foreground font-medium mb-0.5">
-                                      {t.investments.sortAbsoluteGain}
+                                      {sinceEntry
+                                        ? t.investments.gainTotal
+                                        : t.investments.sortAbsoluteGain}
                                     </div>
                                     <div
                                       className={cn(
@@ -1406,6 +1464,33 @@ function FundsInvestmentPageContent({
                                         {position.formattedGainLossAmount}
                                       </Sensitive>
                                     </div>
+                                  </div>
+                                )}
+                                {sinceEntry && (
+                                  <div>
+                                    <div className="text-xs text-muted-foreground font-medium mb-0.5">
+                                      {t.investments.gainSinceEntry}
+                                    </div>
+                                    <div
+                                      className={cn(
+                                        "font-medium",
+                                        sinceEntry.amount >= 0
+                                          ? "text-green-500"
+                                          : "text-red-500",
+                                      )}
+                                    >
+                                      <Sensitive>
+                                        {sinceEntry.amount > 0 ? "+" : ""}
+                                        {formatCurrency(
+                                          sinceEntry.amount,
+                                          locale,
+                                          position.currency,
+                                        )}
+                                      </Sensitive>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                      {t.investments.gainSinceEntryHint}
+                                    </p>
                                   </div>
                                 )}
                                 <div>

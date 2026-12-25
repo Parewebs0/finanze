@@ -229,6 +229,7 @@ export interface PocketBalance {
   balance: number
   is_minimum: boolean
   as_of: string
+  entity_id?: string | null
 }
 
 export interface FinancialOverview {

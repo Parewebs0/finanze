@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { HashRouter } from "react-router-dom"
 import App from "./App"
 import "./index.css"
+import "./mac.css"
 import { AppProvider } from "@/context/AppContext"
 import { I18nProvider } from "@/i18n"
 import { ThemeProvider } from "@/context/ThemeContext"
@@ -16,12 +17,14 @@ import { initE2eMockExternalLogin } from "@/lib/dev/initE2eMockExternalLogin"
 import { initE2eMockChallengeWindow } from "@/lib/dev/initE2eMockChallengeWindow"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import * as mobile from "@/lib/mobile"
+import { initMacStyle } from "@/lib/macStyle"
 import { initTelemetry } from "@/lib/telemetry"
 
 async function bootstrap(): Promise<void> {
   await mobile.preinit()
 
   initDevPlatformOverride()
+  initMacStyle()
   initE2eMockExternalLogin()
   initE2eMockChallengeWindow()
   mobile.init()

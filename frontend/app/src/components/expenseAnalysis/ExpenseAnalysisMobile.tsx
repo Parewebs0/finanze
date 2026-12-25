@@ -394,7 +394,7 @@ export function ExpenseAnalysisMobile({ state }: Props) {
               className={cn(
                 "h-9 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors",
                 range.preset === p
-                  ? "border-transparent bg-gray-900 text-white dark:bg-white dark:text-gray-900"
+                  ? "border-transparent bg-gray-900 text-white dark:bg-white dark:text-gray-900 mac:bg-selection mac:text-foreground"
                   : "border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-400",
               )}
             >

@@ -184,6 +184,13 @@ async function createWindow() {
 
   windowOptions.titleBarStyle = "hidden"
   windowOptions.titleBarOverlay = getSuitableTitleBarOverlay()
+  if (appConfig.os === OS.MAC) {
+    // Inside the floating sidebar
+    windowOptions.trafficLightPosition = { x: 22, y: 22 }
+    windowOptions.backgroundColor = nativeTheme.shouldUseDarkColors
+      ? "#1e1e1e"
+      : "#ffffff"
+  }
 
   mainWindow = new BrowserWindow(windowOptions)
 

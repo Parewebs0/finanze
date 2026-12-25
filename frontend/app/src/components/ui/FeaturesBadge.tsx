@@ -66,7 +66,7 @@ export function FeaturesBadge({
         </Badge>
       </PopoverTrigger>
       <PopoverContent
-        className="max-w-[280px] p-3 bg-white dark:bg-black border border-gray-200 dark:border-gray-800 rounded-md shadow-lg"
+        className="max-w-[280px] p-3 bg-white dark:bg-canvas border border-gray-200 dark:border-gray-800 rounded-md shadow-lg"
         sideOffset={4}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}

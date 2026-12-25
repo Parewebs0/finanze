@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from enum import Enum
 from statistics import median
 from typing import Optional
+from uuid import UUID
 
 from domain.settings import ExpenseAnalysisConfig, ExpenseSavingsPocket
 from domain.spending.analysis import (
@@ -98,6 +99,8 @@ class PocketBalance:
     # the least it can hold according to the known movements
     is_minimum: bool
     as_of: date
+    # Bank it belongs to, when some movement tells
+    entity_id: Optional[UUID] = None
 
 
 @dataclass
@@ -514,6 +517,7 @@ def pocket_balances(
                 balance=round2(max(0.0, balance)),
                 is_minimum=anchor is None,
                 as_of=anchor.date if anchor else today,
+                entity_id=next((m.entity_id for m in flows.get(key, [])), None),
             )
         )
     return [p for p in result if p.balance > 0]

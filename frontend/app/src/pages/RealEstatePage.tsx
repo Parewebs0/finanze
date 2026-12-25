@@ -280,7 +280,7 @@ export default function RealEstatePage() {
         <Button
           onClick={handleAddProperty}
           size="sm"
-          className="flex items-center gap-2 bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black"
+          className="flex items-center gap-2 bg-black dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-200 text-white dark:text-black mac:bg-action mac:text-white mac:hover:bg-action/90"
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t.realEstate.addProperty}</span>

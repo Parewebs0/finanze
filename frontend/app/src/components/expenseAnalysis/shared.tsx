@@ -266,7 +266,7 @@ export function RangePresetSegmented({
   return (
     <div
       className={cn(
-        "flex h-9 items-center rounded-md border border-gray-200 dark:border-gray-700 p-1",
+        "flex h-9 items-center rounded-md border border-gray-200 dark:border-gray-700 p-1 mac:rounded-full mac:border-transparent mac:bg-muted/60 mac:p-0.5",
         className,
       )}
     >
@@ -276,9 +276,9 @@ export function RangePresetSegmented({
           type="button"
           onClick={() => onChange(p)}
           className={cn(
-            "flex h-full items-center rounded px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+            "flex h-full items-center rounded px-2.5 text-sm font-medium whitespace-nowrap transition-colors mac:rounded-full mac:px-3",
             value === p
-              ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
+              ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900 mac:bg-selection mac:text-foreground"
               : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800",
           )}
         >
@@ -456,7 +456,7 @@ export function BudgetsEditor({
 
   // ─── Pill switch ──────────────────────────────────────────────────────────
   const Pill = (
-    <div className="inline-flex h-8 items-center rounded-full border border-border bg-muted p-0.5 text-xs">
+    <div className="inline-flex h-8 items-center rounded-full border border-border bg-muted p-0.5 text-xs mac:border-transparent mac:bg-muted/60">
       {(["real", "plan"] as BudgetMode[]).map(m => (
         <button
           key={m}
@@ -465,7 +465,7 @@ export function BudgetsEditor({
           className={cn(
             "h-7 rounded-full px-3 font-medium transition-colors",
             mode === m
-              ? "bg-foreground text-background shadow"
+              ? "bg-foreground text-background shadow mac:bg-selection mac:text-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

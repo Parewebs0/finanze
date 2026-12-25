@@ -1,7 +1,16 @@
 import type { Config } from "tailwindcss"
 import colors from "tailwindcss/colors"
+import plugin from "tailwindcss/plugin"
 import containerQueries from "@tailwindcss/container-queries"
 import tailwindcssAnimate from "tailwindcss-animate"
+
+/** Grays come from index.css, so a platform can have its own */
+const gray = Object.fromEntries(
+  [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map(shade => [
+    shade,
+    `rgb(var(--gray-${shade}) / <alpha-value>)`,
+  ]),
+)
 
 const config: Config = {
   darkMode: ["class"],
@@ -9,7 +18,7 @@ const config: Config = {
   theme: {
     colors: {
       ...colors,
-      gray: colors.zinc,
+      gray,
     },
     container: {
       center: true,
@@ -23,6 +32,12 @@ const config: Config = {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
+        canvas: "hsl(var(--canvas))",
+        selection: "hsl(var(--selection))",
+        action: {
+          DEFAULT: "hsl(var(--action))",
+          foreground: "hsl(var(--action-foreground))",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
@@ -105,7 +120,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [containerQueries, tailwindcssAnimate],
+  plugins: [
+    containerQueries,
+    tailwindcssAnimate,
+    // Only in the desktop application for macOS, see src/mac.css
+    plugin(({ addVariant }) => addVariant("mac", "html.mac &")),
+  ],
 }
 
 export default config

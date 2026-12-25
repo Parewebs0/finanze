@@ -109,7 +109,7 @@ export function ChatGPTIntegrationPanel({
           size="sm"
           onClick={onContinue}
           disabled={loading}
-          className="bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85"
+          className="bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 mac:bg-action mac:text-white mac:hover:bg-action/90"
           data-testid="chatgpt-continue"
         >
           {loading ? (

@@ -30,7 +30,7 @@ import {
   ChartPie,
   Receipt,
 } from "lucide-react"
-import { useState, useEffect, useMemo, useRef } from "react"
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
 import { Button } from "@/components/ui/Button"
 import {
   Popover,
@@ -46,6 +46,40 @@ import {
 } from "@/context/PinnedShortcutsContext"
 import { BackupStatusPopover } from "@/components/layout/BackupStatusPopover"
 import { getPlatformType, isNativeMobile } from "@/lib/platform"
+
+const ITEM_CLASS =
+  "w-full rounded-none h-12 mac:h-9 mac:rounded-[10px] mac:px-2 mac:font-normal"
+const SUBITEM_CLASS =
+  "w-full rounded-none h-10 pl-6 text-sm justify-start mac:h-8 mac:rounded-[10px] mac:pl-10 mac:font-normal"
+const ACTIVE_CLASS =
+  "bg-gray-200 dark:bg-gray-900 text-primary mac:bg-selection mac:hover:bg-selection"
+/** Section whose open page is already marked below it */
+const PARENT_CLASS = "mac:bg-transparent mac:hover:bg-muted"
+const HOVER_CLASS =
+  "hover:bg-gray-200 dark:hover:bg-gray-900 mac:hover:bg-muted"
+
+/** System colors of macOS, for the icon tiles that only show there (mac.css) */
+const TILES = {
+  dashboard: "#0a84ff",
+  assets: "#6d5cf6",
+  money: "#19b85a",
+  transactions: "#00a9c2",
+  analysis: "#ff8a1f",
+  calculations: "#8e8e93",
+  entities: "#e0457b",
+  export: "#8e8e93",
+}
+
+function NavIcon({ tile, children }: { tile: string; children: ReactNode }) {
+  return (
+    <span
+      className="mac-icon"
+      style={{ "--tile": tile } as React.CSSProperties}
+    >
+      {children}
+    </span>
+  )
+}
 
 export function Sidebar() {
   const { t } = useI18n()
@@ -257,29 +291,57 @@ export function Sidebar() {
     {
       path: "/",
       label: t.common.dashboard,
-      icon: <LayoutDashboard size={20} />,
+      icon: (
+        <NavIcon tile={TILES.dashboard}>
+          <LayoutDashboard size={20} />
+        </NavIcon>
+      ),
     },
     {
       path: "/transactions",
       label: t.common.transactions,
-      icon: <ArrowLeftRight size={20} />,
+      icon: (
+        <NavIcon tile={TILES.transactions}>
+          <ArrowLeftRight size={20} />
+        </NavIcon>
+      ),
     },
     {
       path: "/analysis",
       label: t.expenseAnalysis.navLabel,
-      icon: <Receipt size={20} />,
+      icon: (
+        <NavIcon tile={TILES.analysis}>
+          <Receipt size={20} />
+        </NavIcon>
+      ),
     },
     {
       path: "/calculations",
       label: t.calculations.title,
-      icon: <Calculator size={20} />,
+      icon: (
+        <NavIcon tile={TILES.calculations}>
+          <Calculator size={20} />
+        </NavIcon>
+      ),
     },
     {
       path: "/entities",
       label: t.common.entities,
-      icon: <Blocks size={20} />,
+      icon: (
+        <NavIcon tile={TILES.entities}>
+          <Blocks size={20} />
+        </NavIcon>
+      ),
     },
-    { path: "/export", label: t.export.title, icon: <FileUp size={20} /> },
+    {
+      path: "/export",
+      label: t.export.title,
+      icon: (
+        <NavIcon tile={TILES.export}>
+          <FileUp size={20} />
+        </NavIcon>
+      ),
+    },
   ]
 
   const platform = getPlatformType()
@@ -320,33 +382,32 @@ export function Sidebar() {
   }
 
   const overlayVisible = isNarrowView && !collapsed
-  const containerWidthClass = collapsed
-    ? "w-16"
-    : overlayVisible
-      ? "w-16"
-      : "w-64"
+  // The window buttons of macOS are inside the panel and need their room
+  const containerWidthClass =
+    collapsed || overlayVisible ? "w-16 mac:w-[100px]" : "w-64"
   const containerClass = cn(
-    "relative h-screen flex-shrink-0 overflow-x-hidden",
+    "relative h-screen flex-shrink-0 overflow-x-hidden mac:p-2",
     overlayVisible ? "" : "transition-all duration-300",
     containerWidthClass,
   )
   const baseSidebarClass = cn(
-    "h-screen min-h-0 flex flex-col bg-gray-100 dark:bg-black border-r border-gray-200 dark:border-gray-800 overflow-hidden",
-    platform === PlatformType.MAC ? "pt-4" : "",
+    "h-screen min-h-0 flex flex-col bg-gray-100 dark:bg-canvas border-r border-gray-200 dark:border-gray-800 overflow-hidden",
+    platform === PlatformType.MAC &&
+      "mac-sidebar pt-9 mac:h-full mac:border-r-0",
     isNativeMobile() && "pt-[max(12px,var(--safe-area-inset-top,0px))]",
   )
 
   const sidebarClass = overlayVisible
     ? cn(
         baseSidebarClass,
-        "fixed inset-y-0 left-0 z-40 w-64 shadow-2xl transition-none",
+        "fixed inset-y-0 left-0 z-40 w-64 shadow-2xl transition-none mac:inset-y-2 mac:left-2 mac:h-auto",
       )
     : cn(baseSidebarClass, "relative w-full transition-all duration-300")
 
   return (
     <div className={containerClass}>
       <div className={sidebarClass}>
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-800">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-800 mac:border-b-0 mac:pb-1 mac:pt-2">
           {!collapsed && (
             <div className="flex items-center gap-2">
               <h1
@@ -372,7 +433,7 @@ export function Sidebar() {
 
         <nav
           className={cn(
-            "flex-1 min-h-0 overflow-y-auto py-4 no-scrollbar",
+            "flex-1 min-h-0 overflow-y-auto py-4 no-scrollbar mac:px-2 mac:py-2",
             collapsed ? "pl-1" : "",
           )}
         >
@@ -384,16 +445,16 @@ export function Sidebar() {
                 <Button
                   variant="ghost"
                   className={cn(
-                    "w-full rounded-none h-12",
+                    ITEM_CLASS,
                     collapsed ? "justify-center" : "justify-start",
-                    location.pathname === "/"
-                      ? "bg-gray-200 dark:bg-gray-900 text-primary"
-                      : "hover:bg-gray-200 dark:hover:bg-gray-900",
+                    location.pathname === "/" ? ACTIVE_CLASS : HOVER_CLASS,
                   )}
                   onClick={() => navigate("/")}
                 >
                   <span className="flex items-center">
-                    <LayoutDashboard size={20} />
+                    <NavIcon tile={TILES.dashboard}>
+                      <LayoutDashboard size={20} />
+                    </NavIcon>
                     {!collapsed && (
                       <span className="ml-3">{t.common.dashboard}</span>
                     )}
@@ -418,16 +479,20 @@ export function Sidebar() {
                     <Button
                       variant="ghost"
                       className={cn(
-                        "w-full rounded-none h-12",
+                        ITEM_CLASS,
                         collapsed ? "justify-center" : "justify-start",
                         location.pathname === item.path
-                          ? "bg-gray-200 dark:bg-gray-900 text-primary"
-                          : "hover:bg-gray-200 dark:hover:bg-gray-900",
+                          ? ACTIVE_CLASS
+                          : HOVER_CLASS,
                       )}
                       onClick={() => navigate(item.path)}
                     >
                       <span className="flex items-center">
-                        {icon}
+                        <NavIcon
+                          tile={investmentItem ? TILES.assets : TILES.money}
+                        >
+                          {icon}
+                        </NavIcon>
                         {!collapsed && (
                           <span className="ml-3">{item.label}</span>
                         )}
@@ -443,15 +508,14 @@ export function Sidebar() {
                   <Button
                     variant="ghost"
                     className={cn(
-                      "w-full rounded-none h-12",
+                      ITEM_CLASS,
                       collapsed ? "justify-center" : "justify-between",
                       (() => {
                         const isAssetPath =
                           location.pathname.startsWith("/investments") ||
                           location.pathname.startsWith("/banking") ||
                           location.pathname.startsWith("/real-estate")
-                        if (!isAssetPath)
-                          return "hover:bg-gray-200 dark:hover:bg-gray-900"
+                        if (!isAssetPath) return HOVER_CLASS
                         // If current route is a pinned asset root path, don't highlight section
                         const pinnedRouteMatch = investmentRoutes.find(
                           r =>
@@ -460,9 +524,15 @@ export function Sidebar() {
                             ) && location.pathname === r.path,
                         )
                         if (pinnedRouteMatch) {
-                          return "hover:bg-gray-200 dark:hover:bg-gray-900"
+                          return HOVER_CLASS
                         }
-                        return "bg-gray-200 dark:bg-gray-900 text-primary"
+                        return cn(
+                          ACTIVE_CLASS,
+                          !collapsed &&
+                            investmentsExpanded &&
+                            location.pathname.startsWith("/investments/") &&
+                            PARENT_CLASS,
+                        )
                       })(),
                     )}
                     onClick={() => {
@@ -481,7 +551,9 @@ export function Sidebar() {
                     }}
                   >
                     <span className="flex items-center">
-                      <TrendingUp size={20} />
+                      <NavIcon tile={TILES.assets}>
+                        <TrendingUp size={20} />
+                      </NavIcon>
                       {!collapsed && (
                         <span className="ml-3">
                           {t.common.myAssets || t.common.investments}
@@ -514,13 +586,18 @@ export function Sidebar() {
                             <Button
                               variant="ghost"
                               className={cn(
-                                "w-full rounded-none h-10 pl-6",
-                                "text-sm justify-start",
+                                SUBITEM_CLASS,
                                 location.pathname === route.path
-                                  ? "bg-gray-200 dark:bg-gray-900 text-primary"
+                                  ? ACTIVE_CLASS
                                   : route.hasData
-                                    ? "hover:bg-gray-200 dark:hover:bg-gray-900 text-gray-600 dark:text-gray-400"
-                                    : "opacity-50 text-gray-400 dark:text-gray-600 hover:bg-gray-200 dark:hover:bg-gray-900",
+                                    ? cn(
+                                        HOVER_CLASS,
+                                        "text-gray-600 dark:text-gray-400",
+                                      )
+                                    : cn(
+                                        HOVER_CLASS,
+                                        "opacity-50 text-gray-400 dark:text-gray-600",
+                                      ),
                               )}
                               onClick={() => navigate(route.path)}
                             >
@@ -543,18 +620,26 @@ export function Sidebar() {
                   <Button
                     variant="ghost"
                     className={cn(
-                      "w-full rounded-none h-12",
+                      ITEM_CLASS,
                       collapsed ? "justify-center" : "justify-between",
                       location.pathname.startsWith("/management")
-                        ? "bg-gray-200 dark:bg-gray-900 text-primary"
-                        : "hover:bg-gray-200 dark:hover:bg-gray-900",
+                        ? cn(
+                            ACTIVE_CLASS,
+                            !collapsed &&
+                              managementExpanded &&
+                              location.pathname !== "/management" &&
+                              PARENT_CLASS,
+                          )
+                        : HOVER_CLASS,
                     )}
                     onClick={toggleManagement}
                     aria-label={t.management.title}
                     aria-expanded={!collapsed && managementExpanded}
                   >
                     <span className="flex items-center">
-                      <Wallet size={20} />
+                      <NavIcon tile={TILES.money}>
+                        <Wallet size={20} />
+                      </NavIcon>
                       {!collapsed && (
                         <span className="ml-3">{t.management.title}</span>
                       )}
@@ -578,11 +663,13 @@ export function Sidebar() {
                           <Button
                             variant="ghost"
                             className={cn(
-                              "w-full rounded-none h-10 pl-6",
-                              "text-sm justify-start",
+                              SUBITEM_CLASS,
                               location.pathname === route.path
-                                ? "bg-gray-200 dark:bg-gray-900 text-primary"
-                                : "hover:bg-gray-200 dark:hover:bg-gray-900 text-gray-600 dark:text-gray-400",
+                                ? ACTIVE_CLASS
+                                : cn(
+                                    HOVER_CLASS,
+                                    "text-gray-600 dark:text-gray-400",
+                                  ),
                             )}
                             onClick={() => navigate(route.path)}
                           >
@@ -602,11 +689,11 @@ export function Sidebar() {
                   <Button
                     variant="ghost"
                     className={cn(
-                      "w-full rounded-none h-12",
+                      ITEM_CLASS,
                       collapsed ? "justify-center" : "justify-start",
                       location.pathname === item.path
-                        ? "bg-gray-200 dark:bg-gray-900 text-primary"
-                        : "hover:bg-gray-200 dark:hover:bg-gray-900",
+                        ? ACTIVE_CLASS
+                        : HOVER_CLASS,
                     )}
                     onClick={() => navigate(item.path)}
                   >
@@ -621,7 +708,7 @@ export function Sidebar() {
           </div>
         </nav>
 
-        <div className="p-4 border-t border-gray-200 dark:border-gray-800">
+        <div className="p-4 border-t border-gray-200 dark:border-gray-800 mac:border-t-0 mac:p-2">
           {!collapsed ? (
             <div className="space-y-2">
               <div className="flex gap-1">

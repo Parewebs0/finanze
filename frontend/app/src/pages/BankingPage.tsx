@@ -2021,19 +2021,19 @@ function BankAccountsSection({
                       return (
                         <div
                           key={item.key}
-                          className="relative isolate self-center pb-1 pl-2"
+                          className="relative isolate self-center pb-1 pl-2 mac:p-0"
                         >
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute bottom-0 left-0 right-2 top-1 rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] border border-border/80 bg-transparent"
+                            className="pointer-events-none absolute bottom-0 left-0 right-2 top-1 rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] border border-border/80 bg-transparent mac:hidden"
                           />
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute bottom-0.5 left-1 right-1 top-0.5 rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] border border-border bg-card"
+                            className="pointer-events-none absolute bottom-0.5 left-1 right-1 top-0.5 rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] border border-border bg-card mac:hidden"
                           />
                           <Card
                             className={cn(
-                              "relative flex w-full flex-col overflow-hidden rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] transition-shadow hover:shadow-lg",
+                              "relative flex w-full flex-col overflow-hidden rounded-2xl rounded-tr-[2.5rem] rounded-bl-[2rem] transition-shadow hover:shadow-lg mac:rounded-2xl",
                               highlightClass,
                             )}
                           >

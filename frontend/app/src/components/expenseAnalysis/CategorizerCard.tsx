@@ -160,7 +160,7 @@ export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
               className={cn(
                 "rounded-full border px-3 py-1.5 text-sm",
                 (connected ? selectedProvider : provider) === value
-                  ? "border-transparent bg-gray-900 text-white dark:bg-white dark:text-gray-900"
+                  ? "border-transparent bg-gray-900 text-white dark:bg-white dark:text-gray-900 mac:bg-selection mac:text-foreground"
                   : "border-border text-muted-foreground",
               )}
             >

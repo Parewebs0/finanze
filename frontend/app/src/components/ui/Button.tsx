@@ -14,11 +14,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(
           "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 select-none",
           {
-            "bg-primary text-primary-foreground hover:bg-primary/90 dark:bg-white dark:text-black dark:hover:bg-gray-200":
+            "bg-action text-action-foreground hover:bg-action/90 mac:rounded-full":
               variant === "default",
-            "bg-destructive text-destructive-foreground hover:bg-destructive/90":
+            "bg-destructive text-destructive-foreground hover:bg-destructive/90 mac:rounded-full":
               variant === "destructive",
-            "border border-input bg-background hover:bg-accent hover:text-accent-foreground":
+            "border border-input bg-background hover:bg-accent hover:text-accent-foreground mac:border-transparent mac:bg-secondary mac:hover:bg-selection":
               variant === "outline",
             "bg-secondary text-secondary-foreground hover:bg-secondary/80":
               variant === "secondary",

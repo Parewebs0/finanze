@@ -2029,7 +2029,7 @@ export default function RecurringMoneyPage() {
                   size="sm"
                   aria-label={t.management.addNew}
                   title={t.management.addNew}
-                  className="flex shrink-0 items-center gap-2 bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200"
+                  className="flex shrink-0 items-center gap-2 bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200 mac:bg-action mac:text-white mac:hover:bg-action/90"
                 >
                   <Plus size={16} />
                 </Button>

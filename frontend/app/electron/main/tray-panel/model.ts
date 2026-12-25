@@ -76,7 +76,8 @@ const COPY: Record<string, typeof en> = {
 
 const HIDDEN = "••••"
 const HIDE_BAR = -1
-const MAX_BUDGETS = 2
+/** More would not fit in a small screen; the tightest ones go first */
+const MAX_BUDGETS = 8
 const MAX_NOTICES = 2
 
 const CATEGORY_ICONS: Record<string, string> = {

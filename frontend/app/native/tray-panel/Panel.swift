@@ -226,9 +226,9 @@ private struct BudgetsView: View {
   let visible: Bool
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: 10) {
       ForEach(budgets, id: \.name) { budget in
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
           HStack(spacing: 8) {
             Image(systemName: budget.icon).frame(width: 18).foregroundStyle(.secondary)
             Text(budget.name)

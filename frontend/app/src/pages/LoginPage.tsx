@@ -473,7 +473,7 @@ export default function LoginPage() {
   if (isMobile) {
     return (
       <div
-        className={`select-none ${isLight ? "bg-white" : "bg-black"}`}
+        className={`select-none ${isLight ? "bg-white" : "bg-canvas"}`}
         style={{
           height: "100dvh",
           overflowY: "auto",
@@ -860,7 +860,7 @@ export default function LoginPage() {
   return (
     <div
       className={`relative min-h-screen flex items-center justify-center p-4 select-none ${
-        isLight ? "bg-white" : "bg-black"
+        isLight ? "bg-white" : "bg-canvas"
       }`}
     >
       <motion.div

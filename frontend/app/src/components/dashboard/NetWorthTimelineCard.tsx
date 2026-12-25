@@ -823,7 +823,7 @@ export default function NetWorthTimelineCard({
               "h-full px-2.5 text-xs font-medium transition-colors",
               index > 0 && "border-l border-input",
               active
-                ? "bg-primary text-primary-foreground"
+                ? "bg-primary text-primary-foreground mac:bg-selection mac:text-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
             )}
           >
@@ -931,7 +931,7 @@ export default function NetWorthTimelineCard({
                     "flex-1 text-xs font-medium transition-colors",
                     index > 0 && "border-l border-input",
                     chartType === kind
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary text-primary-foreground mac:bg-selection mac:text-foreground"
                       : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                   )}
                 >

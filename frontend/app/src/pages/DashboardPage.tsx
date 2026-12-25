@@ -67,13 +67,15 @@ import {
   getUnlinkedLoansOutstanding,
   getRealEstateOwnedEquityTotal,
 } from "@/utils/financialDataUtils"
+import { withSavingsPockets } from "@/utils/savingsPockets"
+import { useSavingsPockets } from "@/hooks/useSavingsPockets"
 import { EntityRefreshDropdown } from "@/components/EntityRefreshDropdown"
 
 export default function DashboardPage() {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const {
-    positionsData,
+    positionsData: sharedPositionsData,
     pendingFlows,
     isInitialLoading,
     error: financialDataError,
@@ -110,6 +112,29 @@ export default function DashboardPage() {
     null,
   )
   const forecastMode = !!forecastResult
+
+  const savingsPockets = useSavingsPockets(
+    settings.general.defaultCurrency,
+    sharedPositionsData,
+  )
+  // The forecast starts from the positions of the banks, without savings spaces
+  const positionsData = useMemo(
+    () =>
+      forecastMode
+        ? sharedPositionsData
+        : withSavingsPockets(
+            sharedPositionsData,
+            savingsPockets,
+            settings.general.defaultCurrency,
+          ),
+    [
+      forecastMode,
+      sharedPositionsData,
+      savingsPockets,
+      settings.general.defaultCurrency,
+    ],
+  )
+
   const [distributionView, setDistributionView] = useState<
     "by-asset" | "by-entity"
   >("by-asset")
@@ -367,12 +392,13 @@ export default function DashboardPage() {
   // Independent "today" point for the net worth timeline (backend only returns up to yesterday).
   // Mirrors the timeline convention: assets + real estate equity, minus all debts (card used,
   // credit drawn, unlinked loan principal). Linked mortgages are already netted into RE equity.
+  // Savings spaces are left out: the history does not have them.
   const timelineTodayPoint = useMemo<NetworthTimelinePoint | null>(() => {
-    if (!positionsData || !exchangeRates) return null
+    if (!sharedPositionsData || !exchangeRates) return null
     const breakdown: Record<string, number> = {}
 
     const distribution = getAssetDistribution(
-      positionsData,
+      sharedPositionsData,
       targetCurrency,
       exchangeRates,
       [],
@@ -404,17 +430,17 @@ export default function DashboardPage() {
     if (residenceEquity) breakdown["REAL_ESTATE_RESIDENCE"] = residenceEquity
 
     const cardUsed = getTotalCreditCardUsed(
-      positionsData,
+      sharedPositionsData,
       targetCurrency,
       exchangeRates,
     )
     const creditDrawn = getTotalCreditDrawn(
-      positionsData,
+      sharedPositionsData,
       targetCurrency,
       exchangeRates,
     )
     const unlinkedLoans = getUnlinkedLoansOutstanding(
-      positionsData,
+      sharedPositionsData,
       realEstateList,
       targetCurrency,
       exchangeRates,
@@ -429,7 +455,7 @@ export default function DashboardPage() {
     )
     const date = new Date().toISOString().split("T")[0]
     return { date, total, breakdown }
-  }, [positionsData, exchangeRates, realEstateList, targetCurrency])
+  }, [sharedPositionsData, exchangeRates, realEstateList, targetCurrency])
 
   // Projected counterpart of `timelineTodayPoint` at the forecast target date.
   // Mirrors the same breakdown convention but on the forecast-adjusted snapshot:
@@ -2154,7 +2180,7 @@ export default function DashboardPage() {
                           <div className="flex-grow space-y-2 overflow-y-auto scrollbar-thin pr-2">
                             {fundItems.length > 0 ? (
                               <div className="pb-2">
-                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-black lg:dark:bg-card z-10 py-1 flex items-center gap-2">
+                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-canvas lg:dark:bg-card z-10 py-1 flex items-center gap-2">
                                   {getIconForAssetType(
                                     "FUND",
                                     "h-4 w-4 text-foreground",
@@ -2224,7 +2250,7 @@ export default function DashboardPage() {
 
                             {stockItems.length > 0 ? (
                               <div className="pb-2">
-                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-black lg:dark:bg-card z-10 py-1 flex items-center gap-2">
+                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-canvas lg:dark:bg-card z-10 py-1 flex items-center gap-2">
                                   {getIconForAssetType(
                                     "STOCK_ETF",
                                     "h-4 w-4 text-foreground",
@@ -2281,7 +2307,7 @@ export default function DashboardPage() {
 
                             {cryptoItems.length > 0 ? (
                               <div className="pb-2">
-                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-black lg:dark:bg-card z-10 py-1 flex items-center gap-2">
+                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-canvas lg:dark:bg-card z-10 py-1 flex items-center gap-2">
                                   {getIconForAssetType(
                                     "CRYPTO",
                                     "h-4 w-4 !text-foreground",
@@ -2367,7 +2393,7 @@ export default function DashboardPage() {
 
                             {commodityItems.length > 0 ? (
                               <div className="pb-2">
-                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-black lg:dark:bg-card z-10 py-1 flex items-center gap-2">
+                                <h3 className="text-sm font-semibold mb-1.5 text-muted-foreground sticky top-0 bg-gray-50 lg:bg-card dark:bg-canvas lg:dark:bg-card z-10 py-1 flex items-center gap-2">
                                   {getIconForAssetType(
                                     "COMMODITY",
                                     "h-4 w-4 !text-foreground",
