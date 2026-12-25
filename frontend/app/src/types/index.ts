@@ -711,6 +711,14 @@ declare global {
     ipcAPI?: {
       apiUrl: () => Promise<{ url: string; custom: boolean }>
       changeThemeMode: (mode: ThemeMode) => void
+      shareTrayContext?: (change: {
+        sessionToken?: string | null
+        locale?: string
+        theme?: ThemeMode
+        isPrivate?: boolean
+      }) => void
+      onTrayNavigate?: (callback: (route: string) => void) => () => void
+      onTrayPrivacy?: (callback: (isPrivate: boolean) => void) => () => void
       showAbout: () => void
       getAboutInfo: () => Promise<AboutAppInfo>
       getLocaleCountryCode?: () => Promise<string>

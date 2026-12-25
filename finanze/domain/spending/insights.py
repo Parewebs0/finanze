@@ -151,6 +151,9 @@ class FinancialOverview:
     tax_reserve: float = 0
     # Cash minus the tax reserve and planned payments: what is really free
     available_cash: float = 0
+    # What is left this month to spend as in an average one, bills included
+    month_left: Optional[float] = None
+    daily_allowance: Optional[float] = None
     planned_payments: list[PlannedPayment] = field(default_factory=list)
 
 
@@ -570,6 +573,14 @@ def build_overview(
     spending = mean.consumption if mean and mean.consumption > 0 else None
     target = round2(spending * config.emergencyMonths) if spending else None
     recurring = recurring_charges(movements, today)
+    this_month = summarize(in_range(movements, today.replace(day=1), today), today.day)
+    month_left = daily = None
+    if spending and insights.forecast:
+        month_left = round2(
+            spending - this_month.consumption - insights.forecast.pending_recurring
+        )
+        last_day = calendar.monthrange(today.year, today.month)[1]
+        daily = round2(max(0.0, month_left) / max(1, last_day - today.day))
     return FinancialOverview(
         currency=currency,
         date=today,
@@ -577,9 +588,9 @@ def build_overview(
         net_worth_breakdown=breakdown,
         cash=cash,
         savings_pockets=pockets,
-        this_month=summarize(
-            in_range(movements, today.replace(day=1), today), today.day
-        ),
+        this_month=this_month,
+        month_left=month_left,
+        daily_allowance=daily,
         average_month=mean,
         forecast=insights.forecast,
         fixed_monthly_charges=round2(sum(r.last_amount for r in recurring)),

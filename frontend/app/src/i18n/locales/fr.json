@@ -4441,6 +4441,46 @@
     "previewLabel": "Nouveau solde"
   },
   "expenseAnalysis": {
+    "tray": {
+      "open": "Ouvrir Finanze",
+      "refresh": "Actualiser",
+      "hideAmounts": "Masquer les montants",
+      "showAmounts": "Afficher les montants",
+      "canSpend": "Vous pouvez dépenser",
+      "perDay": "par jour jusqu'au {day}",
+      "today": "aujourd'hui",
+      "overspent": "Vous dépassez de",
+      "overspentDetail": "un mois normal",
+      "spentThisMonth": "Dépensé ce mois-ci",
+      "spent": "{amount} dépensés",
+      "usual": "{amount} un mois normal",
+      "income": "Revenus",
+      "invested": "Investi",
+      "cushion": "Matelas",
+      "months": "{n} mois",
+      "budgetOver": "{amount} de trop",
+      "budgetLeft": "reste {amount}",
+      "whatIs": "Qu'est-ce que {name} ?",
+      "doubts": "{n} mouvements à clarifier",
+      "setTaxes": "Définissez votre réserve d'impôts",
+      "reimbursements": "{n} remboursements à confirmer",
+      "renewBank": "Renouvelez l'accès à {name}",
+      "locked": {
+        "title": "Finanze est verrouillé",
+        "detail": "Déverrouillez-le pour voir vos chiffres.",
+        "button": "Déverrouiller"
+      },
+      "unavailable": {
+        "title": "Impossible de lire les données",
+        "detail": "Finanze est peut-être en cours de démarrage. Essayez d'actualiser.",
+        "button": "Ouvrir Finanze"
+      },
+      "empty": {
+        "title": "Aucun mouvement",
+        "detail": "Connectez une banque pour suivre le mois.",
+        "button": "Ouvrir Finanze"
+      }
+    },
     "title": "Spending analysis",
     "navLabel": "Analysis",
     "refresh": "Refresh",

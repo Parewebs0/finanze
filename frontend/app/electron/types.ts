@@ -86,3 +86,11 @@ export interface FinanzeConfig {
   backend?: BackendStartOptions
   serverUrl?: string
 }
+
+/** What the main window tells the window of the menu bar icon */
+export interface TrayContext {
+  sessionToken: string | null
+  locale: string
+  theme: ThemeMode
+  isPrivate: boolean
+}

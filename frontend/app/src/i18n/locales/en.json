@@ -4521,6 +4521,46 @@
     "previewLabel": "New balance"
   },
   "expenseAnalysis": {
+    "tray": {
+      "open": "Open Finanze",
+      "refresh": "Refresh",
+      "hideAmounts": "Hide amounts",
+      "showAmounts": "Show amounts",
+      "canSpend": "You can spend",
+      "perDay": "a day until the {day}",
+      "today": "today",
+      "overspent": "You are over by",
+      "overspentDetail": "for a normal month",
+      "spentThisMonth": "Spent this month",
+      "spent": "{amount} spent",
+      "usual": "{amount} in a normal month",
+      "income": "Income",
+      "invested": "Invested",
+      "cushion": "Cushion",
+      "months": "{n} months",
+      "budgetOver": "{amount} over",
+      "budgetLeft": "{amount} left",
+      "whatIs": "What is {name}?",
+      "doubts": "{n} movements to clarify",
+      "setTaxes": "Set your tax reserve",
+      "reimbursements": "{n} reimbursements to confirm",
+      "renewBank": "Renew access to {name}",
+      "locked": {
+        "title": "Finanze is locked",
+        "detail": "Unlock it to see your figures.",
+        "button": "Unlock"
+      },
+      "unavailable": {
+        "title": "The figures could not be read",
+        "detail": "Finanze may be starting. Try refreshing.",
+        "button": "Open Finanze"
+      },
+      "empty": {
+        "title": "No movements yet",
+        "detail": "Connect a bank to see how the month is going.",
+        "button": "Open Finanze"
+      }
+    },
     "title": "Spending analysis",
     "navLabel": "Analysis",
     "refresh": "Refresh",

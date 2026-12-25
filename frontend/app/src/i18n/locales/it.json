@@ -4514,6 +4514,46 @@
     "previewLabel": "Nuovo saldo"
   },
   "expenseAnalysis": {
+    "tray": {
+      "open": "Apri Finanze",
+      "refresh": "Aggiorna",
+      "hideAmounts": "Nascondi importi",
+      "showAmounts": "Mostra importi",
+      "canSpend": "Puoi spendere",
+      "perDay": "al giorno fino al {day}",
+      "today": "oggi",
+      "overspent": "Hai superato di",
+      "overspentDetail": "un mese normale",
+      "spentThisMonth": "Speso questo mese",
+      "spent": "{amount} spesi",
+      "usual": "{amount} in un mese normale",
+      "income": "Entrate",
+      "invested": "Investito",
+      "cushion": "Cuscinetto",
+      "months": "{n} mesi",
+      "budgetOver": "{amount} in più",
+      "budgetLeft": "restano {amount}",
+      "whatIs": "Cos'è {name}?",
+      "doubts": "{n} movimenti da chiarire",
+      "setTaxes": "Imposta la riserva per le tasse",
+      "reimbursements": "{n} rimborsi da confermare",
+      "renewBank": "Rinnova l'accesso a {name}",
+      "locked": {
+        "title": "Finanze è bloccato",
+        "detail": "Sbloccalo per vedere le tue cifre.",
+        "button": "Sblocca"
+      },
+      "unavailable": {
+        "title": "Impossibile leggere i dati",
+        "detail": "Finanze potrebbe essere in avvio. Prova ad aggiornare.",
+        "button": "Apri Finanze"
+      },
+      "empty": {
+        "title": "Ancora nessun movimento",
+        "detail": "Collega una banca per vedere come va il mese.",
+        "button": "Apri Finanze"
+      }
+    },
     "title": "Analisi delle spese",
     "navLabel": "Analisi",
     "refresh": "Aggiorna",

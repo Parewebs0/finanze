@@ -844,6 +844,9 @@ class TestAnalysis:
                 PlannedPayment("Viaje", 900, date(2026, 12, 1)),
             ],
         )
+        # An average month is 1000 and nothing was spent in this one
+        assert overview.month_left == 1000
+        assert overview.daily_allowance == round(1000 / 11, 2)
         # The trip is too far away
         assert [p.name for p in overview.planned_payments] == ["Cuota"]
         assert overview.investable_cash == 870

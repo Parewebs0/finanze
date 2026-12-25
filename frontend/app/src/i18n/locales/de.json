@@ -4521,6 +4521,46 @@
     "previewLabel": "Neuer Kontostand"
   },
   "expenseAnalysis": {
+    "tray": {
+      "open": "Finanze öffnen",
+      "refresh": "Aktualisieren",
+      "hideAmounts": "Beträge ausblenden",
+      "showAmounts": "Beträge anzeigen",
+      "canSpend": "Du kannst ausgeben",
+      "perDay": "pro Tag bis zum {day}.",
+      "today": "heute",
+      "overspent": "Du liegst darüber um",
+      "overspentDetail": "gegenüber einem normalen Monat",
+      "spentThisMonth": "Diesen Monat ausgegeben",
+      "spent": "{amount} ausgegeben",
+      "usual": "{amount} in einem normalen Monat",
+      "income": "Einnahmen",
+      "invested": "Investiert",
+      "cushion": "Polster",
+      "months": "{n} Monate",
+      "budgetOver": "{amount} zu viel",
+      "budgetLeft": "noch {amount}",
+      "whatIs": "Was ist {name}?",
+      "doubts": "{n} Bewegungen zu klären",
+      "setTaxes": "Lege deine Steuerrücklage fest",
+      "reimbursements": "{n} Erstattungen zu bestätigen",
+      "renewBank": "Zugriff auf {name} erneuern",
+      "locked": {
+        "title": "Finanze ist gesperrt",
+        "detail": "Entsperre es, um deine Zahlen zu sehen.",
+        "button": "Entsperren"
+      },
+      "unavailable": {
+        "title": "Die Daten konnten nicht gelesen werden",
+        "detail": "Finanze startet vielleicht gerade. Versuche es erneut.",
+        "button": "Finanze öffnen"
+      },
+      "empty": {
+        "title": "Noch keine Bewegungen",
+        "detail": "Verbinde eine Bank, um den Monat zu sehen.",
+        "button": "Finanze öffnen"
+      }
+    },
     "title": "Spending analysis",
     "navLabel": "Analysis",
     "refresh": "Refresh",

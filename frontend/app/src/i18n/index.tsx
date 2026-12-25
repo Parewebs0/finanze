@@ -59,6 +59,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    window.ipcAPI?.shareTrayContext?.({ locale })
+  }, [locale])
+
   return (
     <I18nContext.Provider value={{ locale, t, changeLocale }}>
       {children}

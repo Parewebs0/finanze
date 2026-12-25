@@ -5,6 +5,7 @@ import {
   useContext,
   useState,
   useCallback,
+  useEffect,
 } from "react"
 
 interface DataDisplayModeContextType {
@@ -33,6 +34,20 @@ export function DataDisplayModeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("dataDisplayMode", next)
     setModeState(next)
   }, [])
+
+  useEffect(() => {
+    window.ipcAPI?.shareTrayContext?.({
+      isPrivate: mode === DataDisplayMode.PRIVATE,
+    })
+  }, [mode])
+
+  useEffect(
+    () =>
+      window.ipcAPI?.onTrayPrivacy?.(isPrivate =>
+        setMode(isPrivate ? DataDisplayMode.PRIVATE : DataDisplayMode.NONE),
+      ),
+    [setMode],
+  )
 
   return (
     <DataDisplayModeContext.Provider value={{ mode, setMode }}>

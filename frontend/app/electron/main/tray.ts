@@ -5,6 +5,8 @@ interface TrayConfig {
   publicPath: string
   onShowWindow: () => Promise<void>
   onAbout: () => void
+  /** Window of the icon, when the system has one. The menu goes to the right click */
+  onTogglePanel?: (tray: Tray) => Promise<void>
 }
 
 let tray: Tray | null = null
@@ -51,6 +53,16 @@ export function createTray(config: TrayConfig): Tray {
   ])
 
   tray.setToolTip("Finanze")
+
+  const { onTogglePanel } = config
+  if (onTogglePanel) {
+    const icon = tray
+    icon.setIgnoreDoubleClickEvents(true)
+    icon.on("click", () => void onTogglePanel(icon))
+    icon.on("right-click", () => icon.popUpContextMenu(contextMenu))
+    return icon
+  }
+
   tray.setContextMenu(contextMenu)
 
   tray.on("click", async () => {

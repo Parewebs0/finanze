@@ -1,4 +1,10 @@
-import { Routes, Route, Navigate, useSearchParams } from "react-router-dom"
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom"
 import { Layout } from "@/components/layout/Layout"
 import EntityIntegrationsPage from "./pages/EntityIntegrationsPage"
 import DashboardPage from "./pages/DashboardPage"
@@ -57,6 +63,13 @@ function LegacyLabelsRedirect() {
 function App() {
   const { isAuthenticated, isInitializing } = useAuth()
   const regionRestricted = useRegionRestriction()
+  const navigate = useNavigate()
+
+  useEffect(
+    () => window.ipcAPI?.onTrayNavigate?.(route => navigate(route)),
+    [navigate],
+  )
+
   const [showReleaseModal, setShowReleaseModal] = useState(false)
   const releaseModalDismissedRef = useRef(false)
   const [skippedVersions, setSkippedVersions] = useState<string[]>([])

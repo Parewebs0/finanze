@@ -235,6 +235,9 @@ export interface FinancialOverview {
   currency: string
   net_worth: number
   cash: number
+  this_month: SpendingTotals
+  month_left: number | null
+  daily_allowance: number | null
   savings_pockets: PocketBalance[]
   average_month: MonthPoint | null
   forecast: MonthForecast | null

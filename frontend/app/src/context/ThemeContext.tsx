@@ -45,6 +45,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setResolvedTheme(resolved)
   }, [theme])
 
+  useEffect(() => {
+    window.ipcAPI?.shareTrayContext?.({ theme })
+  }, [theme])
+
   // React to OS theme changes only while in system mode
   useEffect(() => {
     if (theme !== "system") return

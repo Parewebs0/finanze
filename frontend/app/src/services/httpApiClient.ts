@@ -38,6 +38,13 @@ const writeSessionToken = (token: string | null, remember: boolean): void => {
 
 let sessionToken: string | null = readSessionToken()
 
+const shareSession = () => {
+  if (typeof window !== "undefined") {
+    window.ipcAPI?.shareTrayContext?.({ sessionToken })
+  }
+}
+shareSession()
+
 const withSessionHeader = (
   headers: Record<string, string>,
 ): Record<string, string> => {
@@ -123,6 +130,7 @@ export class HttpApiClient implements ApiClient {
   setSessionToken(token: string | null, remember = false): void {
     sessionToken = token
     writeSessionToken(token, remember)
+    shareSession()
   }
 
   async get<T>(path: string, options?: HelperOptions): Promise<T> {

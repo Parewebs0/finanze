@@ -22,6 +22,7 @@ import {
   BackendActionResult,
   BackendErrorInfo,
   FinanzeConfig,
+  TrayContext,
 } from "../types"
 import { promptLogin } from "./loginHandlers"
 import { promptChallenge } from "./challengeWindow"
@@ -47,6 +48,8 @@ import {
   getAboutInfo,
 } from "./about-window"
 import { createTray } from "./tray"
+import { TrayPanel } from "./tray-panel"
+import type { PanelAction } from "./tray-panel/model"
 import { setupOAuthDeepLinking } from "./oauth-deeplink"
 import {
   captureException,
@@ -114,6 +117,7 @@ const BACKEND_STATUS_CHANNEL = "backend:status"
 
 let mainWindow: BrowserWindow | null = null
 let rendererConfig: FinanzeConfig = {}
+let trayPanel: TrayPanel | null = null
 
 backendController.on("status-changed", status => {
   sendToAllWindows(BACKEND_STATUS_CHANNEL, status)
@@ -221,6 +225,21 @@ async function showOrCreateMainWindow(): Promise<void> {
     mainWindow.show()
   }
 }
+
+const PANEL_ROUTES: Record<PanelAction, string | null> = {
+  open: null,
+  review: "/analysis?focus=review",
+  cushion: "/analysis?focus=cushion",
+  banks: "/entities",
+}
+
+async function openFromPanel(action: PanelAction): Promise<void> {
+  await showOrCreateMainWindow()
+  mainWindow?.focus()
+  const route = PANEL_ROUTES[action]
+  if (route) mainWindow?.webContents.send("tray:navigate", route)
+}
+
 function sendToAllWindows(channel: string, ...args: any[]) {
   BrowserWindow.getAllWindows().forEach(window => {
     if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
@@ -444,6 +463,20 @@ app.whenReady().then(async () => {
 
   registerAutoUpdateHandlers()
 
+  trayPanel = TrayPanel.create({
+    appRoot: APP_ROOT,
+    getApiUrl: () =>
+      rendererConfig.serverUrl ??
+      `${appConfig.urls.backend}:${appConfig.ports.backend}`,
+    onAction: action => void openFromPanel(action),
+    onTogglePrivacy: isPrivate =>
+      mainWindow?.webContents.send("tray:privacy", isPrivate),
+  })
+  ipcMain.on("tray-context", (event, change: Partial<TrayContext>) => {
+    // The session is only taken from the main window
+    if (event.sender === mainWindow?.webContents) trayPanel?.setContext(change)
+  })
+
   await createWindow()
 
   rendererConfig = await readRendererConfig()
@@ -471,10 +504,12 @@ app.whenReady().then(async () => {
     )
   }
 
+  const panel = trayPanel
   createTray({
     publicPath: VITE_PUBLIC,
     onShowWindow: showOrCreateMainWindow,
     onAbout: () => createAboutWindow(mainWindow),
+    onTogglePanel: panel ? tray => panel.toggle(tray) : undefined,
   })
 
   initializeAutoUpdater()

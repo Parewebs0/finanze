@@ -70,6 +70,7 @@ import {
 } from "./shared"
 import { AnalysisEntitySelector } from "./AnalysisEntitySelector"
 import { CategorizerCard } from "./CategorizerCard"
+import { useFocusSection } from "@/hooks/useFocusSection"
 import { CushionCard } from "./CushionCard"
 import { InsightsCard } from "./InsightsCard"
 import { ReviewCard } from "./ReviewCard"
@@ -77,6 +78,7 @@ import { ReviewCard } from "./ReviewCard"
 type Props = { state: ExpenseAnalysisState }
 
 function SectionCard({
+  id,
   title,
   icon: Icon,
   action,
@@ -84,6 +86,7 @@ function SectionCard({
   children,
   className,
 }: {
+  id?: string
   title?: string
   icon?: typeof Activity
   action?: React.ReactNode
@@ -92,7 +95,7 @@ function SectionCard({
   className?: string
 }) {
   return (
-    <Card className={cn(PAGE_CARD_CLASS, className)}>
+    <Card id={id} className={cn(PAGE_CARD_CLASS, className)}>
       {(title || action) && (
         <CardHeader className="flex flex-row items-center justify-between pb-3 gap-2">
           <div className="min-w-0 space-y-1">
@@ -377,6 +380,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
     hasConnectedSources,
     selectedEntity,
   } = state
+  useFocusSection(!loading && hasAnyTransactions)
 
   const [dragStart, setDragStart] = useState<string | null>(null)
   const [dragHover, setDragHover] = useState<string | null>(null)
@@ -611,6 +615,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
               <InsightsCard state={state} />
             </SectionCard>
             <SectionCard
+              id="section-review"
               title={t.expenseAnalysis.review.title}
               icon={Inbox}
               subtitle={t.expenseAnalysis.review.subtitle}
@@ -618,6 +623,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
               <ReviewCard state={state} />
             </SectionCard>
             <SectionCard
+              id="section-cushion"
               className="lg:col-span-2 2xl:col-span-1"
               title={t.expenseAnalysis.cushion.title}
               icon={ShieldCheck}

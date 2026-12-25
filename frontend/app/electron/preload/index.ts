@@ -7,6 +7,7 @@ import type {
   BackendStartOptions,
   BackendStatus,
   BackendActionResult,
+  TrayContext,
 } from "../types"
 import type {
   ExternalLoginRequest,
@@ -31,6 +32,13 @@ contextBridge.exposeInMainWorld("ipcAPI", {
 
   changeThemeMode: (mode: ThemeMode) =>
     ipcRenderer.send("theme-mode-change", mode),
+
+  shareTrayContext: (change: Partial<TrayContext>) =>
+    ipcRenderer.send("tray-context", change),
+
+  onTrayNavigate: createIpcListener<string>("tray:navigate"),
+
+  onTrayPrivacy: createIpcListener<boolean>("tray:privacy"),
 
   showAbout: () => ipcRenderer.send("open-about-window"),
 

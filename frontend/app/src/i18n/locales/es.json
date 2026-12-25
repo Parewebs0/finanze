@@ -4534,6 +4534,46 @@
     "previewLabel": "Nuevo saldo"
   },
   "expenseAnalysis": {
+    "tray": {
+      "open": "Abrir Finanze",
+      "refresh": "Actualizar",
+      "hideAmounts": "Ocultar importes",
+      "showAmounts": "Mostrar importes",
+      "canSpend": "Puedes gastar",
+      "perDay": "al día hasta el {day}",
+      "today": "hoy",
+      "overspent": "Te has pasado",
+      "overspentDetail": "de un mes normal",
+      "spentThisMonth": "Gastado este mes",
+      "spent": "{amount} gastados",
+      "usual": "{amount} en un mes normal",
+      "income": "Ingresos",
+      "invested": "Invertido",
+      "cushion": "Colchón",
+      "months": "{n} meses",
+      "budgetOver": "{amount} de más",
+      "budgetLeft": "quedan {amount}",
+      "whatIs": "¿Qué es {name}?",
+      "doubts": "{n} movimientos por aclarar",
+      "setTaxes": "Pon tu reserva de impuestos",
+      "reimbursements": "{n} reembolsos por confirmar",
+      "renewBank": "Renueva el acceso a {name}",
+      "locked": {
+        "title": "Finanze está bloqueado",
+        "detail": "Entra con tu clave para ver tus cifras.",
+        "button": "Desbloquear"
+      },
+      "unavailable": {
+        "title": "No se han podido leer los datos",
+        "detail": "Finanze puede estar arrancando. Prueba a actualizar.",
+        "button": "Abrir Finanze"
+      },
+      "empty": {
+        "title": "Aún no hay movimientos",
+        "detail": "Conecta un banco para ver cómo va el mes.",
+        "button": "Abrir Finanze"
+      }
+    },
     "title": "Análisis de gastos",
     "navLabel": "Análisis",
     "refresh": "Actualizar",
