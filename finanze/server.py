@@ -96,6 +96,7 @@ from application.use_cases.get_periodic_flows import GetPeriodicFlowsImpl
 from application.use_cases.get_position import GetPositionImpl
 from application.use_cases.get_settings import GetSettingsImpl
 from application.use_cases.get_status import GetStatusImpl
+from application.use_cases.get_tax_cost import GetTaxCostImpl
 from application.use_cases.get_template_fields import GetTemplateFieldsImpl
 from application.use_cases.get_templates import GetTemplatesImpl
 from application.use_cases.get_transactions import GetTransactionsImpl
@@ -959,6 +960,9 @@ class FinanzeServer:
             instrument_provider,
             instrument_price_history_repository,
         )
+        get_tax_cost = GetTaxCostImpl(
+            position_repository, transaction_repository, entity_repository
+        )
         get_networth_timeline = GetNetworthTimelineImpl(
             networth_timeline_repository,
             exchange_rate_storage,
@@ -1576,6 +1580,7 @@ class FinanzeServer:
             delete_manual_historic_entry=delete_manual_historic_entry,
             get_networth_timeline=get_networth_timeline,
             get_gains_timeline=get_gains_timeline,
+            get_tax_cost=get_tax_cost,
             get_transactions=get_transactions,
             add_manual_transaction=add_manual_transaction,
             update_manual_transaction=update_manual_transaction,

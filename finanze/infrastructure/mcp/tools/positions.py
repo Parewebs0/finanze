@@ -6,6 +6,7 @@ from domain.global_position import PositionQueryRequest, ProductType
 from domain.historic import HistoricQueryRequest, HistoricSortBy, SortOrder
 from domain.networth_summary import NetworthSummaryQuery
 from domain.networth_timeline import NetworthTimelineQuery
+from domain.use_cases.get_tax_cost import TaxCostQuery
 from pydantic import Field
 
 from infrastructure.mcp.registry import ToolRegistry
@@ -145,4 +146,18 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             "warnings": timeline.warnings,
             "not_applicable_reasons": timeline.not_applicable_reasons,
             "points": points,
+        }
+
+    @registry.read("Get tax cost", category="positions")
+    async def get_tax_cost(entities: EntityIds = None):
+        """Estimate the Spanish tax cost (IRPF) of the funds, stocks and ETFs currently held, with FIFO lots: units, tax cost, purchase date and cost of each lot, unrealized tax gain, and the past sales of those securities. It is an ESTIMATE built from the known transactions, always tell the user to check it against the tax data of the fund manager or broker before filing or deciding anything.
+
+        Switches between funds keep the original purchase dates and cost, so these figures differ from initial_investment in get_positions, which many brokers restart after a switch. Buying fees add to the cost and selling fees reduce the proceeds. Securities held in several entities are added together, because FIFO applies to the whole taxpayer.
+        When history_complete is false there is no tax_cost: say the cost is unknown, name the reason in issues, and never estimate it or add up the lots. APPROXIMATE_SWITCH means a switch was matched by similar amounts. NOT_IN_EUROS means the amounts are in the original currency and the tax ones need the exchange rate of each day.
+        Pension plans are left out. The rule that defers losses when buying again within two months is not applied."""
+        return {
+            "estimate": True,
+            "positions": await ucs.get_tax_cost.execute(
+                TaxCostQuery(entities=entities)
+            ),
         }
