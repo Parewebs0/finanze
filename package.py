@@ -1,9 +1,11 @@
 import argparse
+import hashlib
 import logging
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from package_llama import LlamaPackagingError, fetch_llama_server
@@ -16,6 +18,28 @@ dist_directory = cwd / "dist"
 backend_dir = cwd / "backend" / "dist"
 llama_lock_file = cwd / "resources" / "llama-server.lock.json"
 llama_cache_dir = cwd / "build" / "llama"
+
+
+backend_mark = cwd / "build" / "backend.sha256"
+BACKEND_SOURCES = ("finanze", "resources", "finanze.spec")
+
+
+def backend_fingerprint() -> str:
+    """Changes when anything that goes into the packaged backend does."""
+    digest = hashlib.sha256(sys.version.encode())
+    files = [f for f in cwd.glob("requirements*.txt")]
+    for source in BACKEND_SOURCES:
+        path = cwd / source
+        files += path.rglob("*") if path.is_dir() else [path]
+    for file in sorted(files):
+        if file.is_file() and "__pycache__" not in file.parts:
+            digest.update(str(file.relative_to(cwd)).encode())
+            digest.update(file.read_bytes())
+    # What is installed may differ from the requirements
+    for library in sorted(Path(p) for p in sys.path if p.endswith("site-packages")):
+        for info in sorted(library.glob("*.dist-info")):
+            digest.update(info.name.encode())
+    return digest.hexdigest()
 
 
 def move_to_dist(file: Path, overwrite: bool = False):
@@ -64,14 +88,29 @@ parser.add_argument(
     action="store_true",
     help="Do not publish Electron packages from the build command",
 )
+parser.add_argument(
+    "--reuse",
+    action="store_true",
+    help="Keep the packaged backend when nothing in it changed, and the PyInstaller cache when it did (dev only)",
+)
 args = parser.parse_args()
 
 # --- Backend Packaging ---
-if args.target in ["backend", "full"]:
+fingerprint = backend_fingerprint() if args.reuse else None
+reused = (
+    fingerprint is not None
+    and any(backend_dir.glob("finanze-server-*"))
+    and backend_mark.exists()
+    and backend_mark.read_text() == fingerprint
+)
+if reused and args.target in ["backend", "full"]:
+    logger.info("Backend unchanged, reusing the packaged one.")
+elif args.target in ["backend", "full"]:
     logger.info("Starting backend packaging...")
+    backend_mark.unlink(missing_ok=True)
     noconfirm = " --noconfirm" if args.noconfirm else ""
     package_server = subprocess.call(
-        f"pyinstaller --clean{noconfirm} --distpath {backend_dir} finanze.spec",
+        f"pyinstaller{'' if args.reuse else ' --clean'}{noconfirm} --distpath {backend_dir} finanze.spec",
         shell=True,
     )
     if package_server != 0:
@@ -79,6 +118,9 @@ if args.target in ["backend", "full"]:
         sys.exit(1)
 
     logger.info("Backend packaging successful.")
+    if fingerprint is not None:
+        backend_mark.parent.mkdir(exist_ok=True)
+        backend_mark.write_text(fingerprint)
 
 # --- llama.cpp Server ---
 if args.target in ["backend", "full", "llama"]:
@@ -130,6 +172,9 @@ if args.target in ["frontend", "full"]:
             if args.arch and args.os == "mac":
                 eb_cmd += f" --{args.arch}"
         eb_cmd += " --config.mac.identity=null --config.mac.notarize=false"
+        if args.os == "mac":
+            # The Dock keeps the icon of a build until its number changes
+            eb_cmd += f" --config.mac.bundleVersion={time.strftime('%Y%m%d.%H%M')}"
         pnpm_dist_cmd = eb_cmd
 
     if args.no_publish:
