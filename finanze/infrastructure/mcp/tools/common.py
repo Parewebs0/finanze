@@ -56,19 +56,26 @@ async def resolve_currency(ucs: McpUseCases, currency: Optional[str]) -> str:
     return settings.general.defaultCurrency
 
 
+def group_by_period(
+    items: Iterable[T], granularity: Granularity, get_date: Callable[[T], date]
+) -> list[list[T]]:
+    def period(d: date):
+        if granularity == Granularity.DAY:
+            return d
+        if granularity == Granularity.WEEK:
+            return d.isocalendar()[:2]
+        return d.year, d.month
+
+    groups: dict[object, list[T]] = {}
+    for item in items:
+        groups.setdefault(period(get_date(item)), []).append(item)
+    return list(groups.values())
+
+
 def sample(
     items: Iterable[T], granularity: Granularity, get_date: Callable[[T], date]
 ) -> list[T]:
     items = list(items)
     if granularity == Granularity.DAY:
         return items
-
-    def period(d: date):
-        if granularity == Granularity.WEEK:
-            return d.isocalendar()[:2]
-        return d.year, d.month
-
-    sampled: dict[tuple, T] = {}
-    for item in items:
-        sampled[period(get_date(item))] = item
-    return list(sampled.values())
+    return [group[-1] for group in group_by_period(items, granularity, get_date)]

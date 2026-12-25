@@ -133,6 +133,9 @@ class _ReplayPosition:
     # proceeds already redeemed but not yet subscribed on the other side, as
     # (settlement day, book value, redeemed value)
     in_flight: list[tuple[date, Dezimal, Dezimal]] = field(default_factory=list)
+    # gain a paired transfer brought in on top of the carried book, only used to
+    # value the position while there is no market price for it
+    carried_gain: Dezimal = Dezimal(0)
 
     def in_flight_at(self, day: date) -> tuple[Dezimal, Dezimal]:
         book, value = Dezimal(0), Dezimal(0)
@@ -141,6 +144,9 @@ class _ReplayPosition:
                 book += leg_book
                 value += leg_value
         return book, value
+
+    def is_held_at(self, day: date) -> bool:
+        return self.book_value > 0 or self.in_flight_at(day)[1] > 0
 
 
 class GetGainsTimelineImpl(GetGainsTimeline):
@@ -341,12 +347,11 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             ),
             key=lambda settlement: settlement.moment,
         )
-        flows = sorted(
+        matching_flows = sorted(
             (
                 flow
                 for flow in flows
-                if flow.moment.date() <= upper
-                and self._matches(
+                if self._matches(
                     flow.product_type,
                     flow.asset_key,
                     query.assets,
@@ -362,6 +367,17 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                 flow.moment,
             ),
         )
+        flows = [flow for flow in matching_flows if flow.moment.date() <= upper]
+        transfer_pairs = self._replay_transfer_pairs(flows)
+        settling_transfers, observed_transfer_ids = self._settling_fund_transfers(
+            matching_flows, snapshots, transfer_pairs, upper
+        )
+        transfer_pairs.update(settling_transfers)
+        incoming_by_outgoing = {
+            id(transfer_pairs[id(flow)]): flow
+            for flow in matching_flows
+            if id(flow) in transfer_pairs
+        }
 
         seed_snapshots: dict[str, AssetSnapshot] = {}
         snapshots_by_day: dict[date, list[AssetSnapshot]] = defaultdict(list)
@@ -380,7 +396,12 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             days.update(self._fixed_income_days(snapshots, query.assets, yesterday))
         days.update(settlement.moment.date() for settlement in settlements)
         replay_windows, replay_flow_days = self._replay_windows(
-            flows, snapshots, query, yesterday, range_from
+            flows,
+            snapshots,
+            query,
+            yesterday,
+            range_from,
+            incoming_by_outgoing=incoming_by_outgoing,
         )
         days.update(replay_flow_days)
         if bounded:
@@ -398,12 +419,6 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         if not output_days:
             return GainsTimeline(currency=query.base_currency)
 
-        transfer_pairs = self._replay_transfer_pairs(flows)
-        incoming_by_outgoing = {
-            id(transfer_pairs[id(flow)]): flow
-            for flow in flows
-            if id(flow) in transfer_pairs
-        }
         internal_transfer_flow_ids = self._internal_transfer_flow_ids(transfer_pairs)
         carried_transfer_books: dict[int, Dezimal] = {}
         fund_transfer_costs, fund_transfer_sources = self._detect_fund_transfers(
@@ -437,6 +452,9 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         seeded_opening_keys: set[tuple[str, ProductType, str, str, str]] = set()
         pending_market_flows: dict[_AssetIdentity, list[GainsFlow]] = defaultdict(list)
         pending_market_anchors: dict[_AssetIdentity, Optional[Dezimal]] = {}
+
+        # money landing on the first day of the range was already ours the day before
+        opening_day = range_from - timedelta(days=1) if bounded else date.min
 
         if bounded:
             for holder, snapshot in seed_snapshots.items():
@@ -578,7 +596,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                     opening_costs[self._identity_key(identity)] = converted_cost
             for identity, position in replay_positions.items():
                 if (
-                    position.book_value > 0
+                    position.is_held_at(opening_day)
                     and self._identity_key(identity) not in opening_keys
                 ):
                     opening_assets[identity] = self._replay_valuation(
@@ -588,6 +606,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                         history_by_key,
                         rates,
                         query.base_currency,
+                        in_flight_day=opening_day,
                     )
             seeded_opening_keys.update(opening_keys)
             for identity, valuation in opening_assets.items():
@@ -623,7 +642,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             }
             for identity, position in replay_positions.items():
                 if (
-                    position.book_value > 0
+                    position.is_held_at(opening_day)
                     and self._identity_key(identity) not in previous_keys
                 ):
                     previous_assets[identity] = self._replay_valuation(
@@ -633,6 +652,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                         history_by_key,
                         rates,
                         query.base_currency,
+                        in_flight_day=opening_day,
                     )
             for identity in previous_assets:
                 last_snapshot_days.setdefault(identity, range_from)
@@ -830,6 +850,10 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                             )
                         )
                         internal_transfer_targets.add(self._identity_key(identity))
+                    elif id(flow) in observed_transfer_ids:
+                        # both legs were booked at market, so a lower stored cost is
+                        # the basis carried over, not a missing contribution
+                        internal_transfer_targets.add(self._identity_key(identity))
                 flow_index += 1
 
             settlement_identities: set[_AssetIdentity] = set()
@@ -954,6 +978,11 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                 identity: valuation
                 for identity, valuation in current_assets.items()
                 if identity not in suppressed_transfer_sources
+                or (
+                    identity in replay_positions
+                    and identity not in replay_ended
+                    and replay_positions[identity].in_flight_at(day)[1] > 0
+                )
             }
             observed_fixed_income_assets.update(
                 identity
@@ -1929,6 +1958,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         yesterday: date,
         range_from: Optional[date] = None,
         collect_days: bool = True,
+        incoming_by_outgoing: Optional[dict[int, GainsFlow]] = None,
     ) -> tuple[dict[_AssetIdentity, tuple[date, date, date]], set[date]]:
         latest_pre_range: dict[tuple[str, ProductType, str, str, str], date] = {}
         covering_snapshot_day: dict[tuple[str, ProductType, str, str, str], date] = {}
@@ -2017,6 +2047,18 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             entry[1] = max(entry[1], flow_day)
             flow_days[key].add(flow_day)
 
+        # emptied before the range, but its proceeds land inside it
+        settling_keys: set[tuple[str, ProductType, str, str, str]] = set()
+        if range_from is not None and incoming_by_outgoing:
+            settling_keys = {
+                self._identity_key(self._flow_identity(flow))
+                for flow in flows
+                if id(flow) in incoming_by_outgoing
+                and flow.moment.date()
+                < range_from
+                <= incoming_by_outgoing[id(flow)].moment.date()
+            }
+
         windows: dict[_AssetIdentity, tuple[date, date, date]] = {}
         days: set[date] = set()
         for key, (first_day, last_day) in bounds.items():
@@ -2039,6 +2081,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             if (
                 range_from is not None
                 and last < range_from
+                and key not in settling_keys
                 and self._net_quantity_is_zero(
                     flow
                     for flow in flows
@@ -2143,6 +2186,8 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         if flow.transaction_type in _INFLOW_TYPES:
             if inflow_book is not None:
                 position.book_value += inflow_book
+                if flow.amount > 0:
+                    position.carried_gain += flow.amount - inflow_book
             else:
                 cash = self._transaction_cash(flow)
                 position.book_value += cash if cash is not None else flow.amount
@@ -2159,10 +2204,12 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         ):
             ratio = min(quantity / position.quantity, Dezimal(1))
             position.book_value -= position.book_value * ratio
+            position.carried_gain -= position.carried_gain * ratio
             position.quantity -= quantity
             if position.quantity <= 0:
                 position.quantity = Dezimal(0)
                 position.book_value = Dezimal(0)
+                position.carried_gain = Dezimal(0)
         else:
             if (
                 orphan_sell_flow_ids is not None
@@ -2172,6 +2219,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                 orphan_sell_flow_ids.add(id(flow))
             position.quantity = Dezimal(0)
             position.book_value = Dezimal(0)
+            position.carried_gain = Dezimal(0)
         return removed - position.book_value
 
     def _apply_split_cash_in_lieu(
@@ -2192,9 +2240,11 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         removed_ratio = removed_quantity / position.quantity
         position.quantity -= removed_quantity
         position.book_value *= 1 - removed_ratio
+        position.carried_gain *= 1 - removed_ratio
         if position.quantity <= 0:
             position.quantity = Dezimal(0)
             position.book_value = Dezimal(0)
+            position.carried_gain = Dezimal(0)
 
     def _carry_replay_transfer_book(
         self,
@@ -2844,7 +2894,9 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                 if cost_basis is None
                 else cost_basis + position.book_value
             )
-        market_value = snapshot.market_value + position.book_value
+        market_value = (
+            snapshot.market_value + position.book_value + position.carried_gain
+        )
         if (
             quantity is not None
             and quantity > 0
@@ -2890,6 +2942,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
         history_by_key: Optional[_PriceHistory] = None,
         rates=None,
         target_currency: Optional[str] = None,
+        in_flight_day: Optional[date] = None,
     ) -> AssetValuation:
         (
             _,
@@ -2900,7 +2953,7 @@ class GetGainsTimelineImpl(GetGainsTimeline):
             equity_type,
             wallet_id,
         ) = identity
-        market_value = position.book_value
+        market_value = position.book_value + position.carried_gain
         if (
             day is not None
             and history_by_key
@@ -2915,7 +2968,9 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                     market_value = position.quantity * price
         cost_basis = position.book_value
         if day is not None:
-            in_flight_book, in_flight_value = position.in_flight_at(day)
+            in_flight_book, in_flight_value = position.in_flight_at(
+                in_flight_day or day
+            )
             market_value += in_flight_value
             cost_basis += in_flight_book
         return AssetValuation(
@@ -3633,6 +3688,98 @@ class GetGainsTimelineImpl(GetGainsTimeline):
                 used.add(id(best))
                 pairs[id(incoming)] = best
         return pairs
+
+    @classmethod
+    def _settling_fund_transfers(
+        cls,
+        flows: list[GainsFlow],
+        snapshots: list[AssetSnapshot],
+        pairs: dict[int, GainsFlow],
+        upper: date,
+    ) -> tuple[dict[int, GainsFlow], set[int]]:
+        """Matches fund transfers whose arriving leg settles late.
+
+        A transfer between funds can spend days out of both of them, so its legs
+        end up too far apart for the regular matching. Left unpaired, a
+        reconstructed position drops to nothing until the money lands.
+
+        Returns the pairs with a reconstructed source, whose money can be carried
+        while it travels, and the arriving legs whose source was already observed
+        in snapshots. Those stay booked as a withdrawal and a contribution, since
+        snapshots do not show money in transit. A source without known purchases
+        has no book to carry over, so it is left alone. Legs landing after
+        `upper` count too, otherwise the last days would lose the travelling
+        money.
+        """
+        used = set(pairs) | {id(outgoing) for outgoing in pairs.values()}
+        first_seen: dict[tuple[str, ProductType, str, str, str], date] = {}
+        for snapshot in snapshots:
+            for valuation in snapshot.valuations:
+                key = cls._identity_key(
+                    cls._valuation_identity(snapshot.holder, valuation)
+                )
+                first_seen[key] = min(
+                    first_seen.get(key, date.max), snapshot.moment.date()
+                )
+        first_inflow: dict[tuple[str, ProductType, str, str, str], date] = {}
+        for flow in flows:
+            if flow.transaction_type in _INFLOW_TYPES:
+                key = cls._identity_key(cls._flow_identity(flow))
+                first_inflow[key] = min(
+                    first_inflow.get(key, date.max), flow.moment.date()
+                )
+
+        candidates: list[tuple[int, Dezimal, int, int]] = []
+        for in_index, incoming in enumerate(flows):
+            if (
+                incoming.product_type != ProductType.FUND
+                or incoming.transaction_type not in _TRANSFER_IN_TYPES
+                or id(incoming) in used
+                or incoming.amount <= 0
+            ):
+                continue
+            arrival = incoming.moment.date()
+            for out_index, outgoing in enumerate(flows):
+                departure = outgoing.moment.date()
+                if (
+                    outgoing.transaction_type not in _TRANSFER_OUT_TYPES
+                    or id(outgoing) in used
+                    or departure > upper
+                    or not 0 <= (arrival - departure).days <= _LATE_SETTLE_DAYS
+                    or outgoing.holder != incoming.holder
+                    or outgoing.product_type != incoming.product_type
+                    or outgoing.currency != incoming.currency
+                    or outgoing.asset_key == incoming.asset_key
+                ):
+                    continue
+                source_key = cls._identity_key(cls._flow_identity(outgoing))
+                if (
+                    first_seen.get(source_key, date.max) > arrival
+                    and first_inflow.get(source_key, date.max) > departure
+                ):
+                    continue
+                difference = abs(outgoing.amount - incoming.amount) / max(
+                    outgoing.amount, incoming.amount
+                )
+                if difference > Dezimal("0.02"):
+                    continue
+                candidates.append(
+                    ((arrival - departure).days, difference, in_index, out_index)
+                )
+
+        settling: dict[int, GainsFlow] = {}
+        observed: set[int] = set()
+        for _, _, in_index, out_index in sorted(candidates):
+            incoming, outgoing = flows[in_index], flows[out_index]
+            if id(incoming) in used or id(outgoing) in used:
+                continue
+            used.update((id(incoming), id(outgoing)))
+            source_key = cls._identity_key(cls._flow_identity(outgoing))
+            if first_seen.get(source_key, date.max) > incoming.moment.date():
+                settling[id(incoming)] = outgoing
+            else:
+                observed.add(id(incoming))
+        return settling, observed
 
     @staticmethod
     def _internal_transfer_flow_ids(transfer_pairs: dict[int, GainsFlow]) -> set[int]:
