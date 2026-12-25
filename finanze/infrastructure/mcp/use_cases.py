@@ -45,6 +45,7 @@ from domain.use_cases.get_periodic_flows import GetPeriodicFlows
 from domain.use_cases.get_position import GetPosition
 from domain.use_cases.get_recurring_movements import GetRecurringMovements
 from domain.use_cases.get_settings import GetSettings
+from domain.use_cases.get_tax_cost import GetTaxCost
 from domain.use_cases.get_transactions import GetTransactions
 from domain.use_cases.ignore_recurring_movement import IgnoreRecurringMovement
 from domain.use_cases.list_real_estate import ListRealEstate
@@ -91,6 +92,7 @@ class McpUseCases:
     delete_manual_historic_entry: DeleteManualHistoricEntry
     get_networth_timeline: GetNetworthTimeline
     get_gains_timeline: GetGainsTimeline
+    get_tax_cost: GetTaxCost
     get_transactions: GetTransactions
     add_manual_transaction: AddManualTransaction
     update_manual_transaction: UpdateManualTransaction

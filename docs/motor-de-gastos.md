@@ -54,7 +54,6 @@ Si se indica el saldo real una vez, los traspasos posteriores lo actualizan.
 
 ## Pendiente
 
-- Coste fiscal FIFO de fondos, conservando fecha y valor de origen en traspasos.
 - Avisos de facturas emitidas y no cobradas.
 
 ## Herramientas MCP
@@ -68,6 +67,7 @@ Si se indica el saldo real una vez, los traspasos posteriores lo actualizan.
 | `list_spending_movements` | Detalle con comercio, persona, origen de la categoría y casaciones |
 | `get_spending_review` | Lo pendiente de decidir |
 | `get_spending_profile` | Categorías, criterios, notas de la casa y presupuestos |
+| `get_tax_cost` | Coste fiscal estimado de fondos y acciones, por lotes FIFO ([detalle](coste-fiscal.md)) |
 | `get_business_summary` | Facturas cobradas y gastos de la actividad, por trimestre |
 
 | Escritura | Para qué |
