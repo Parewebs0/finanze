@@ -112,6 +112,7 @@ const CATEGORY_ICONS: Record<ExpenseCategoryId, LucideIcon> = {
   travel: Plane,
   beauty: Scissors,
   softwareAi: Sparkles,
+  services: Briefcase,
   education: GraduationCap,
   pets: PawPrint,
   insurance: Shield,
@@ -987,15 +988,16 @@ export function MovementRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium" title={tx.concept}>
             {name}
-            {tx.note && (
+            {(tx.user_note || tx.note) && (
               <span className="font-normal text-muted-foreground">
                 {" "}
-                · {tx.note}
+                · {tx.user_note || tx.note}
               </span>
             )}
           </p>
           <p className="truncate text-xs text-muted-foreground">
             {tx.excluded ? copy.excluded : label(tx.category)}
+            {tx.source === "assistant" && ` (${copy.byAssistant})`}
             {tx.business && ` · ${copy.business}`} · {tx.entity_name} ·{" "}
             {money.formatDay(tx.date)}
           </p>

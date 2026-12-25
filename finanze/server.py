@@ -1355,6 +1355,7 @@ class FinanzeServer:
             external_entity_repository,
             last_fetches_repository,
             get_networth_summary,
+            pending_flow_repository,
         )
         categorizer_service = CategorizerService(
             CategorizerConnectionRepository(db_client), JevCategorizerClient()

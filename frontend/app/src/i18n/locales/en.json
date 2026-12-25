@@ -4673,7 +4673,8 @@
       "paidOf": "of {amount}",
       "remember": "Remember for {name}",
       "markBusiness": "Mark as business",
-      "markPersonal": "Mark as personal"
+      "markPersonal": "Mark as personal",
+      "byAssistant": "your assistant"
     },
     "tabs": {
       "overview": "Overview",
@@ -4715,6 +4716,7 @@
       "cashWithdrawal": "Cash",
       "beauty": "Beauty",
       "softwareAi": "Software & AI",
+      "services": "Professional services",
       "education": "Education",
       "pets": "Pets",
       "insurance": "Insurance",
@@ -4757,7 +4759,9 @@
       "categorize": "What is this?",
       "categorizeHint": "It is remembered for every movement of the same shop.",
       "choose": "Choose…",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "assistant": "Let my assistant classify what is clear",
+      "assistantHint": "It does so without asking and checks the doubts with you. It never changes what you decided."
     },
     "cushion": {
       "title": "Cushion",
@@ -4768,6 +4772,9 @@
       "above": "{amount} above your cushion of {target}. Take taxes and planned expenses into account.",
       "below": "{amount} short of your cushion of {target}.",
       "atLeast": "at least {amount}",
+      "planned": "Planned payments (90 days)",
+      "taxReserve": "Set aside from invoices for taxes",
+      "taxReserved": "{amount} set aside: not part of the cushion",
       "minimumHint": "The bank does not share this balance. It is the minimum according to transfers: enter the real one to track it.",
       "setBalance": "Set the balance of {name}",
       "realBalance": "Real balance today",

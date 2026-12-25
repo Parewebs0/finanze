@@ -77,7 +77,25 @@ Si se indica el saldo real una vez, los traspasos posteriores lo actualizan.
 | `refresh_bank_data` | Traer lo último de todos los bancos, sin pedir códigos |
 | `mark_business_movement` | Separar la actividad de lo personal |
 | `split_spending_movement`, `exclude_spending_movement` | Ajustes finos |
+| `set_movement_note` | Lo que el usuario dice que fue un movimiento |
 | `set_spending_budget`, `set_spending_preferences` | Presupuestos, notas de la casa y de la cartera, colchón y saldo de la remunerada |
 
 Las de escritura solo existen si se desactiva «Solo lectura» y se pueden limitar
 a «Actividad y etiquetas». Los números de tarjeta completos nunca salen por MCP.
+
+## Ajustes tras contrastarlo con datos reales
+
+- **Traspasos propios.** Un pago con tarjeta nunca es un traspaso, aunque el banco lo empareje
+  por importe y día. El nombre del usuario es el que más se repite en sus traspasos; otro
+  nombre solo cuenta como suyo si es el mismo escrito de otra forma.
+- **Inversión sin extracto.** Si el bróker no comparte los movimientos de la cuenta, un
+  traspaso propio seguido de una compra de importe parecido en 7 días cuenta como inversión.
+- **Periodos sin datos.** Las medias y las comparaciones empiezan en `complete_since`: el
+  primer día con datos de todos los bancos con los que se gasta.
+- **Dinero disponible.** `available_cash` = efectivo − reserva para impuestos − pagos previstos.
+  `investable_cash` descuenta además el colchón. La reserva es el porcentaje que elija el
+  usuario sobre las facturas cobradas en el trimestre pendiente de declarar.
+- **Gastos fijos.** Se agrupan por persona o comercio y categoría. Un plan que cambió de precio
+  vuelve a ser fijo cuando los dos últimos cargos coinciden.
+- **Asistentes.** Clasifican solos únicamente si el usuario marca la casilla, no cambian lo
+  que él decidió y pueden rechazar una pareja sin vetar el ingreso.

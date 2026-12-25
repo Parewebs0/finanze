@@ -9,9 +9,11 @@ from application.ports.exchange_rate_storage import ExchangeRateStorage
 from application.ports.external_entity_port import ExternalEntityPort
 from application.ports.label_port import LabelPort
 from application.ports.last_fetches_port import LastFetchesPort
+from application.ports.pending_flow_port import PendingFlowPort
 from application.ports.transaction_port import TransactionPort
 from dateutil.tz import tzlocal
 from domain.cashflow import CASHFLOW_TX_TYPES, rate_converter
+from domain.earnings_expenses import FlowStatus, FlowType
 from domain.external_entity import ExternalEntityStatus
 from domain.global_position import ProductType
 from domain.networth_summary import NetworthSummaryQuery
@@ -33,12 +35,13 @@ from domain.spending.changes import SpendingChange, apply_change
 from domain.spending.insights import (
     ConnectionStatus,
     FinancialOverview,
+    PlannedPayment,
     SpendingInsights,
     build_overview,
     find_insights,
 )
-from domain.spending.ledger import Ledger, Movement, build_ledger
-from domain.transactions import AccountTxSelection
+from domain.spending.ledger import Ledger, Movement, Purchase, build_ledger, round2
+from domain.transactions import AccountTxSelection, TxType
 from domain.use_cases.get_networth_summary import GetNetworthSummary
 from domain.use_cases.spending import Spending
 
@@ -58,6 +61,7 @@ class SpendingService(Spending):
         external_entity_port: ExternalEntityPort,
         last_fetches_port: LastFetchesPort,
         get_networth_summary: GetNetworthSummary,
+        pending_flow_port: PendingFlowPort,
     ):
         self._transaction_port = transaction_port
         self._entity_port = entity_port
@@ -67,6 +71,7 @@ class SpendingService(Spending):
         self._external_entity_port = external_entity_port
         self._last_fetches_port = last_fetches_port
         self._get_networth_summary = get_networth_summary
+        self._pending_flow_port = pending_flow_port
         self._lock = Lock()
 
     async def config(self) -> ExpenseAnalysisConfig:
@@ -90,12 +95,14 @@ class SpendingService(Spending):
             for label in await self._label_port.get_all()
             if label.id and label.key
         }
+        convert = rate_converter(await self._exchange_rate_storage.get(), currency)
         ledger = build_ledger(
             [tx for tx in txs if tx.entity.id not in disabled],
             config,
-            rate_converter(await self._exchange_rate_storage.get(), currency),
+            convert,
             currency,
             labels,
+            await self._purchases(txs, disabled, convert),
         )
         if entities:
             chosen = set(entities)
@@ -111,6 +118,41 @@ class SpendingService(Spending):
                 ],
             )
         return ledger, config
+
+    async def _purchases(self, txs, disabled: set, convert) -> list[Purchase]:
+        """Investments whose payment is not in any account."""
+        if not txs:
+            return []
+        paid = {tx.linked_tx for tx in txs if tx.linked_tx}
+        bought = await self._transaction_port.get_investment_txs_in_range(
+            None, min(tx.date for tx in txs).date(), _today()
+        )
+        result = []
+        for tx in bought:
+            if (
+                tx.type not in (TxType.BUY, TxType.INVESTMENT)
+                or tx.ref in paid
+                or tx.entity.id in disabled
+            ):
+                continue
+            amount = convert(abs(tx.amount), tx.currency)
+            if amount is not None:
+                day = getattr(tx, "order_date", None) or tx.date
+                result.append(Purchase(date=day.date(), amount=float(amount)))
+        return result
+
+    async def _planned(self, currency: str) -> list[PlannedPayment]:
+        convert = rate_converter(await self._exchange_rate_storage.get(), currency)
+        result = []
+        for flow in await self._pending_flow_port.get_all():
+            if flow.flow_type != FlowType.EXPENSE or flow.status != FlowStatus.ACTIVE:
+                continue
+            amount = convert(abs(flow.amount), flow.currency)
+            if amount is not None:
+                result.append(
+                    PlannedPayment(flow.name, round2(float(amount)), flow.date)
+                )
+        return sorted(result, key=lambda p: p.day or date.max)
 
     async def analyze(self, query: SpendingQuery) -> SpendingAnalysis:
         ledger, config = await self._ledger(query.currency, query.entities)
@@ -159,6 +201,7 @@ class SpendingService(Spending):
             breakdown=breakdown,
             account_cash=breakdown.get(ProductType.ACCOUNT.value, 0.0),
             connections=await self._connections(today),
+            planned=await self._planned(currency),
         )
 
     async def _connections(self, today: date) -> list[ConnectionStatus]:

@@ -53,6 +53,8 @@ const EMPTY_CONFIG: ExpenseAnalysisConfig = {
   splits: [],
   context: null,
   emergencyMonths: 3,
+  assistantReview: false,
+  taxReservePct: 0,
 }
 
 /** Sentence case for locale dates ("martes, 1 de septiembre" → "Martes, …") */
@@ -309,11 +311,21 @@ export function useExpenseAnalysis() {
       /** Without an expense: the money does not pay anything back. */
       decideMatch: (inflowId: string, expenseId?: string) =>
         change({ matches: [{ inflow_id: inflowId, expense_id: expenseId }] }),
+      /** Not that expense: the money may still pay back another one. */
+      rejectMatch: (inflowId: string, expenseId: string) =>
+        change({
+          matches: [
+            { inflow_id: inflowId, expense_id: expenseId, reject: true },
+          ],
+        }),
+      setAssistantReview: (allowed: boolean) =>
+        change({ assistant_review: allowed }),
       setContext: (context: string) => change({ context }),
       setPocketBalance: (name: string, balance?: number) =>
         change({ pockets: [{ name, balance }] }),
       setEmergencyMonths: (months: number) =>
         change({ emergency_months: months }),
+      setTaxReserve: (pct: number) => change({ tax_reserve_pct: pct }),
     }),
     [config, change],
   )

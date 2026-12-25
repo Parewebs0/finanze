@@ -16,12 +16,12 @@ _MERCHANTS: list[tuple[str, str]] = [
     ),
     (
         "restaurants",
-        r"uber ?eats|pmntsbveats|ubereats|glovo|just ?eat|deliveroo|telepizza|domino s|"
+        r"uber ?eats|glovo|just ?eat|deliveroo|telepizza|domino s|"
         r"mc ?donald|\bkfc\b|burger|starbucks|goiko|\bvips\b|foster|ginos|montaditos|"
         r"restaurant|\bbar\b|\bcafe|cafeteria|sushi|pizz|kebab|taberna|tasca|taper|vermut|"
         r"cervec|asador|gastro|helader|churrer|bocat|chiringuito|bodega|meson\b|ramen|"
-        r"\bwok\b|\btaco|trattoria|croissant|brunch|hamburgues|arrocer|marisquer|parrilla|"
-        r"rest\b",
+        r"wok\b|\btaco|trattoria|croissant|brunch|hamburgues|arrocer|marisquer|parrilla|"
+        r"rest\b|confiter|pasteler|obrador|^el moli\b",
     ),
     (
         "softwareAi",
@@ -33,13 +33,14 @@ _MERCHANTS: list[tuple[str, str]] = [
         "subscriptions",
         r"netflix|spotify|\bhbo\b|disney|prime video|amazon prime|\bprime\b|dazn|filmin|"
         r"youtube|icloud|apple com|google one|google storage|audible|patreon|twitch|"
-        r"playstation plus|crunchyroll|kindle|dropbox",
+        r"playstation plus|google play|app store|crunchyroll|kindle|dropbox",
     ),
+    ("services", r"\bgestoria|asesoria|abogad|notari|\bprocurador|registro mercantil"),
     (
         "transport",
         r"metro\b|cercanias|\bemt\b|\btmb\b|autobus|\bbus\b|\btaxi|cabify|\buber|\bbolt\b|"
         r"free ?now|blablacar|gasoliner|repsol|cepsa|moeve|\bbp\b|\bshell\b|\bgalp\b|"
-        r"petro|plenoil|ballenoil|estacion de? ?servicio|estacion serv|^e ?s |parking|"
+        r"petro|plenoil|ballenoil|estacion de? ?ser|estacion serv|^tanking|empresa municip|^e ?s |parking|"
         r"aparcam|^saba\b|empark|telpark|elparking|autopista|peaje|\bitv\b|tranvia|gasolina",
     ),
     (
@@ -50,7 +51,7 @@ _MERCHANTS: list[tuple[str, str]] = [
     ),
     (
         "groceries",
-        r"mercadona|carrefour|\blidl\b|\baldi\b|\bconsum\b|\bdia\b|eroski|alcampo|hipercor|"
+        r"mercadona|carrefour|\bcarref|\blidl\b|\baldi\b|\bconsum\b|\bdia\b|eroski|alcampo|hipercor|"
         r"ahorramas|bonpreu|condis|supercor|coviran|\bspar\b|froiz|gadis|caprabo|"
         r"supermerc|\bsuper\b|fruter|carnicer|panader|pescader|masymas|family cash|supeco|"
         r"costco|alimentacion|mercado\b|hiperber|\bcompra semanal",
@@ -72,11 +73,11 @@ _MERCHANTS: list[tuple[str, str]] = [
     (
         "sports",
         r"\bgym\b|gimnas|fitness|crossfit|\bpadel\b|basic ?fit|vivagym|mcfit|altafit|"
-        r"rocodromo|climb|decathlon|sprinter|\bsport|natacion|futbol|\bbox\b",
+        r"rocodromo|climb|^fed |federacion|montan|\bhsn|prozis|myprotein|decathlon|sprinter|\bsport|natacion|futbol|\bbox\b",
     ),
     (
         "leisure",
-        r"loteria|\bonce\b|apuesta|\bcine|yelmo|cinesa|kinepolis|teatro|ticketmaster|"
+        r"loteria|eneba|instant gaming|\bonce\b|apuesta|\bcine|yelmo|cinesa|kinepolis|teatro|ticketmaster|ticket ?swap|"
         r"entradas|eventbrite|\bfever\b|steam|playstation|nintendo|\bxbox\b|museo|"
         r"concierto|discotec|\bpub\b|\bsala\b|casino|bolera|festival|copas",
     ),
@@ -89,7 +90,7 @@ _MERCHANTS: list[tuple[str, str]] = [
         "utilities",
         r"iberdrola|endesa|naturgy|totalenergies|octopus|holaluz|\baguas?\b|hidro|"
         r"canal de isabel|vodafone|movistar|telefonica|orange|\bdigi\b|\blowi\b|pepephone|"
-        r"yoigo|masmovil|jazztel|simyo|finetwork|internet|\bwifi\b|\bfibra\b|\bluz\b|\bgas\b",
+        r"yoigo|masmovil|jazztel|simyo|finetwork|internet|\bwifi\b|fibra\b|telecom|\bluz\b|\bgas\b",
     ),
     (
         "housing",
@@ -101,7 +102,10 @@ _MERCHANTS: list[tuple[str, str]] = [
         r"platzi|casa del libro",
     ),
     ("pets", r"veterinari|kiwoko|tiendanimal|mascota|\bpienso"),
-    ("debt", r"prestamo|financiacion|cetelem|cofidis|aplazame|sequra|cuota credito"),
+    (
+        "debt",
+        r"prestamo|\bplazos\b|financiacion|cetelem|cofidis|aplazame|sequra|cuota credito",
+    ),
     (
         "giftsDonations",
         r"donacion|cruz roja|unicef|caritas|\bregalo|florister|gofundme",
@@ -121,7 +125,7 @@ _NOTES: list[tuple[str, str]] = [
     (
         "restaurants",
         r"\bcena|\bcomida|almuerzo|desayun|cervez|\bbirra|\bcanas?\b|merienda|sushi|"
-        r"\bpizza|tapas",
+        r"\bpizza|tapas|\bchino\b|hambur|kebab",
     ),
     ("transport", r"gasofa|gasolina|\bcoche\b|\btaxi|peaje|parking"),
     ("travel", r"\bviaje|\bhotel|\bvuelo|airbnb|escapada"),
@@ -167,6 +171,14 @@ LABEL_CATEGORIES = {
 }
 
 
+_FINE = re.compile(r"\bmultas?\b|\bsancion|\bdgt\b|recargo")
+
+
+def is_fine(*texts: Optional[str]) -> bool:
+    """Fines and surcharges are never a business expense."""
+    return any(_FINE.search(fold(text)) for text in texts)
+
+
 def _first(patterns, text: str) -> Optional[str]:
     return next((c for c, pattern in patterns if pattern.search(text)), None)
 
@@ -174,6 +186,12 @@ def _first(patterns, text: str) -> Optional[str]:
 def merchant_category(merchant: Optional[str]) -> Optional[str]:
     text = fold(merchant)
     return _first(_MERCHANT_PATTERNS, text) if text else None
+
+
+def note_topic(note: Optional[str]) -> Optional[str]:
+    """Category of the everyday words people use, without guessing shop names."""
+    text = fold(note)
+    return _first(_NOTE_PATTERNS, text) if text else None
 
 
 def note_category(note: Optional[str]) -> Optional[str]:

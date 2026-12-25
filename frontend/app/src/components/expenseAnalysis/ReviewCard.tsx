@@ -30,7 +30,7 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
     }
   }
 
-  const { suggestions, merchants, unclear } = review
+  const { suggestions, merchants, unclear, unmatched_received } = review
   const payments = [
     ...merchants.map(m => ({
       id: m.movement_ids[0],
@@ -38,6 +38,7 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
       detail: fill(t.expenseAnalysis.ranking.times, { n: m.count }),
       total: m.total,
       remember: true,
+      sign: -1,
     })),
     ...unclear.map(m => ({
       id: m.id,
@@ -45,15 +46,51 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
       detail: money.formatDay(m.date),
       total: -m.net_amount,
       remember: false,
+      sign: -1,
     })),
+    // Money from friends is handled above; this one may not be income at all
+    ...unmatched_received
+      .filter(m => m.category === "otherIncome")
+      .map(m => ({
+        id: m.id,
+        name: m.party ?? m.concept,
+        detail: money.formatDay(m.date),
+        total: m.net_amount,
+        remember: false,
+        sign: 1,
+      })),
   ]
+  const assistant = (
+    <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+      <input
+        type="checkbox"
+        className="mt-1"
+        checked={state.config.assistantReview}
+        onChange={e =>
+          void run(() => configApi.setAssistantReview(e.target.checked))
+        }
+      />
+      <span>
+        {copy.assistant}
+        <span className="block text-xs text-muted-foreground">
+          {copy.assistantHint}
+        </span>
+      </span>
+    </label>
+  )
   if (suggestions.length === 0 && payments.length === 0) {
-    return <EmptyHint icon={Check}>{copy.empty}</EmptyHint>
+    return (
+      <div className="space-y-4">
+        {assistant}
+        <EmptyHint icon={Check}>{copy.empty}</EmptyHint>
+      </div>
+    )
   }
   const visible = showAll ? payments : payments.slice(0, VISIBLE)
 
   return (
     <div className={cn("space-y-5", busy && "pointer-events-none opacity-60")}>
+      {assistant}
       {suggestions.length > 0 && (
         <section>
           <h4 className="mb-2 text-sm font-semibold">{copy.matches}</h4>
@@ -103,7 +140,7 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
                   aria-label={copy.reject}
                   title={copy.reject}
                   onClick={() =>
-                    void run(() => configApi.decideMatch(inflow.id))
+                    void run(() => configApi.rejectMatch(inflow.id, expense.id))
                   }
                 >
                   <X className="h-4 w-4" />
@@ -126,7 +163,9 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
                   <p className="truncate text-sm font-medium">{payment.name}</p>
                   <p className="text-xs text-muted-foreground">
                     <Sensitive className="text-muted-foreground">
-                      {money.format(payment.total)}
+                      {payment.sign > 0
+                        ? money.formatSigned(payment.total)
+                        : money.format(payment.total)}
                     </Sensitive>{" "}
                     · {payment.detail}
                   </p>
@@ -146,7 +185,7 @@ export function ReviewCard({ state }: { state: ExpenseAnalysisState }) {
                   }
                 >
                   <option value="">{copy.choose}</option>
-                  {assignableCategories(-1)
+                  {assignableCategories(payment.sign)
                     .filter(c => c.id !== "uncategorized")
                     .map(c => (
                       <option key={c.id} value={c.id}>

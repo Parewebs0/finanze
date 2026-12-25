@@ -13,9 +13,11 @@ vi.mock("@/context/DataDisplayModeContext", () => ({
 
 const configApi = {
   decideMatch: vi.fn().mockResolvedValue(undefined),
+  rejectMatch: vi.fn().mockResolvedValue(undefined),
   recategorize: vi.fn().mockResolvedValue(undefined),
   setPocketBalance: vi.fn().mockResolvedValue(undefined),
   setEmergencyMonths: vi.fn().mockResolvedValue(undefined),
+  setAssistantReview: vi.fn().mockResolvedValue(undefined),
 }
 
 const movement = (id: string, party: string, amount: number) => ({
@@ -30,7 +32,7 @@ const movement = (id: string, party: string, amount: number) => ({
 
 const state = {
   configApi,
-  config: { emergencyMonths: 3 },
+  config: { emergencyMonths: 3, assistantReview: false },
   money: {
     locale: "en-US",
     format: (n: number) => `€${n}`,
@@ -92,10 +94,10 @@ describe("ReviewCard", () => {
     expect(configApi.decideMatch).toHaveBeenCalledWith("in", "out")
   })
 
-  it("rejects without an expense", () => {
+  it("rejects only that pair", () => {
     show(<ReviewCard state={state} />)
     fireEvent.click(screen.getByRole("button", { name: copy.review.reject }))
-    expect(configApi.decideMatch).toHaveBeenCalledWith("in")
+    expect(configApi.rejectMatch).toHaveBeenCalledWith("in", "out")
   })
 
   it("classifies a whole merchant at once", () => {
@@ -104,6 +106,14 @@ describe("ReviewCard", () => {
       target: { value: "leisure" },
     })
     expect(configApi.recategorize).toHaveBeenCalledWith("m1", "leisure", true)
+  })
+})
+
+describe("assistant permission", () => {
+  it("is given by the user", () => {
+    show(<ReviewCard state={state} />)
+    fireEvent.click(screen.getByRole("checkbox"))
+    expect(configApi.setAssistantReview).toHaveBeenCalledWith(true)
   })
 })
 

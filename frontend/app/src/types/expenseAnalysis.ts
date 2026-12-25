@@ -26,6 +26,7 @@ export type ExpenseCategoryId =
   | "travel"
   | "beauty"
   | "softwareAi"
+  | "services"
   | "education"
   | "pets"
   | "insurance"
@@ -80,13 +81,22 @@ export interface SpendingMovement {
   kind: string
   category: ExpenseCategoryId
   group: CategoryGroup
-  source: "user" | "match" | "merchant" | "rule" | "label" | "type" | "none"
+  source:
+    | "assistant"
+    | "user"
+    | "match"
+    | "merchant"
+    | "rule"
+    | "label"
+    | "type"
+    | "none"
   confidence: number
   entity_name?: string | null
   party?: string | null
   merchant?: string | null
   person?: string | null
   note?: string | null
+  user_note?: string | null
   matches: MovementMatch[]
   excluded: boolean
   business: boolean
@@ -156,7 +166,7 @@ export interface MonthPoint {
 export interface SpendingAnalysis {
   currency: string
   totals: SpendingTotals
-  previous: SpendingTotals
+  previous: SpendingTotals | null
   by_category: CategoryTotal[]
   income_by_category: CategoryTotal[]
   rule_50_30_20: Record<"needs" | "wants" | "savings", RuleBucket>
@@ -167,6 +177,7 @@ export interface SpendingAnalysis {
   evolution: MonthPoint[]
   data_quality: {
     first_movement: string | null
+    complete_since: string | null
     last_movement: string | null
     uncategorized_count: number
     uncategorized_pct: number
@@ -230,6 +241,8 @@ export interface FinancialOverview {
   runway_months: number | null
   emergency_fund_target: number | null
   investable_cash: number | null
+  tax_reserve: number
+  planned_payments: { name: string; amount: number; day: string | null }[]
   alerts: SpendingInsight[]
 }
 
@@ -275,6 +288,8 @@ export interface ExpenseAnalysisConfig {
   splits: { parentId: string; parts: ExpenseSplitPart[] }[]
   context?: string | null
   emergencyMonths: number
+  assistantReview: boolean
+  taxReservePct: number
 }
 
 /** Partial change, see SpendingChange in the backend. */
@@ -284,12 +299,19 @@ export interface SpendingChange {
     category: ExpenseCategoryId
     remember?: boolean
   }[]
-  matches?: { inflow_id: string; expense_id?: string; forget?: boolean }[]
+  matches?: {
+    inflow_id: string
+    expense_id?: string
+    forget?: boolean
+    reject?: boolean
+  }[]
   splits?: { movement_id: string; parts: ExpenseSplitPart[] }[]
   exclusions?: { movement_id: string; excluded: boolean }[]
   business?: { movement_id: string; business: boolean; remember?: boolean }[]
   budgets?: { category: ExpenseCategoryId; amount?: number; plan?: boolean }[]
   pockets?: { name: string; balance?: number }[]
+  assistant_review?: boolean
   context?: string
   emergency_months?: number
+  tax_reserve_pct?: number
 }

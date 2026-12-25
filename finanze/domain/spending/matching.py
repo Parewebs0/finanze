@@ -11,15 +11,18 @@ from domain.spending.categories import (
     REFUNDS,
     SALARY,
     SHAREABLE_CATEGORIES,
+    UNCATEGORIZED,
     CategoryGroup,
 )
 from domain.spending.concept import MovementKind, fold
+from domain.spending.rules import note_topic
 from domain.spending.ledger import (
     CategorySource,
     MatchKind,
     Movement,
     MovementMatch,
     round2,
+    split_parent_id,
 )
 
 AUTO_SCORE = 0.8
@@ -31,6 +34,8 @@ SHARE_DAYS_AFTER = 10
 SHARE_DAYS_BEFORE = 2
 MAX_PARTICIPANTS = 12
 MIN_WORD = 4
+_DECIDED = (CategorySource.USER, CategorySource.ASSISTANT)
+LEARNED_TIMES = 2
 _COMMON_WORDS = {
     "bizum", "pago", "compra", "cosas", "gracias", "concepto", "para", "restaurante",
     "supermercado", "tienda", "madrid", "barcelona", "valencia", "sevilla",
@@ -48,7 +53,7 @@ def _words(*texts: Optional[str]) -> set[str]:
 
 def _shared_word(inflow: Movement, expense: Movement) -> Optional[str]:
     """Word of the note naming the expense. Banks cut names, so a common start
-    is enough: "Juanjo" names "El Bar De Juanj"."""
+    is enough: "Pepito" names "El Bar De Pepi"."""
     names = _words(expense.merchant, expense.note)
     for word in _words(inflow.note):
         for name in names:
@@ -75,6 +80,20 @@ def _can_be_shared(movement: Movement) -> bool:
     )
 
 
+def _habit(inflow: Movement) -> tuple:
+    """Same person and same words or, without them, the same amount."""
+    return inflow.party_key, fold(inflow.note) or inflow.amount
+
+
+def _talks_about_something_else(inflow: Movement, expense: Movement) -> bool:
+    meant = note_topic(inflow.note)
+    return (
+        meant is not None
+        and expense.category not in (UNCATEGORIZED, meant)
+        and not _shared_word(inflow, expense)
+    )
+
+
 class _Matcher:
     def __init__(self, movements: list[Movement], config: ExpenseAnalysisConfig):
         self.movements = movements
@@ -83,7 +102,13 @@ class _Matcher:
         self.applied: list[MovementMatch] = []
         self.suggested: list[MovementMatch] = []
         self.used: set[str] = set()
-        self.decided = {m.inflowId: m.expenseId for m in config.matches}
+        # One payment may cover several expenses
+        self.decided: dict[str, list[str]] = defaultdict(list)
+        for match in config.matches:
+            self.decided[match.inflowId] += [match.expenseId] if match.expenseId else []
+        self.unspent = {m.id: m.amount for m in movements if m.amount > 0}
+        self.assisted = {m.inflowId for m in config.matches if m.byAssistant}
+        self.rejected = {(m.inflowId, m.expenseId) for m in config.rejectedMatches}
 
     def add(
         self,
@@ -94,9 +119,12 @@ class _Matcher:
         reason: str,
         confirmed: bool = False,
     ) -> None:
-        amount = round2(min(inflow.amount, self.left[expense.id]))
+        amount = round2(min(self.unspent[inflow.id], self.left[expense.id]))
         if amount <= 0:
             return
+        if inflow.source in _DECIDED and not confirmed:
+            # Somebody already looked at it: propose, never decide
+            score = min(score, AUTO_SCORE - 0.01)
         match = MovementMatch(
             inflow_id=inflow.id,
             expense_id=expense.id,
@@ -105,28 +133,79 @@ class _Matcher:
             score=round(score, 2),
             reason=reason,
             confirmed=confirmed,
+            by_assistant=confirmed and inflow.id in self.assisted,
         )
         self.used.add(inflow.id)
         self.left[expense.id] = round2(self.left[expense.id] - amount)
+        self.unspent[inflow.id] = round2(self.unspent[inflow.id] - amount)
         (self.applied if score >= AUTO_SCORE else self.suggested).append(match)
 
     def free(self, movement: Movement) -> bool:
         return (
             movement.id not in self.used
             and movement.id not in self.decided
-            and movement.source != CategorySource.USER
+            and (
+                movement.source not in _DECIDED
+                # Saying that it came from a friend does not say what it pays
+                or movement.category == BIZUM_RECEIVED
+            )
         )
 
     def fits(self, inflow: Movement, expense: Movement) -> bool:
-        return self.left[expense.id] + 0.01 >= inflow.amount
+        return (
+            self.left[expense.id] + 0.01 >= inflow.amount
+            and (inflow.id, split_parent_id(expense.id)) not in self.rejected
+        )
 
     # Decisions of the user go first
     def decisions(self) -> None:
-        for inflow_id, expense_id in self.decided.items():
+        for inflow_id, expense_ids in self.decided.items():
             inflow = self.by_id.get(inflow_id)
-            expense = self.by_id.get(expense_id or "")
-            if inflow and expense and inflow.amount > 0 > expense.amount:
-                self.add(inflow, expense, MatchKind.REIMBURSEMENT, 1, "confirmed", True)
+            for expense_id in expense_ids:
+                expense = self.by_id.get(expense_id)
+                if inflow and expense and inflow.amount > 0 > expense.amount:
+                    self.add(
+                        inflow, expense, MatchKind.REIMBURSEMENT, 1, "confirmed", True
+                    )
+
+    def learned(self) -> None:
+        """What was confirmed twice is done alone the next time: a flatmate who
+        pays the internet every month with the same note."""
+        seen: dict[tuple, list[set[str]]] = defaultdict(list)
+        for inflow_id, expense_ids in self.decided.items():
+            inflow = self.by_id.get(inflow_id)
+            paid = {self.by_id[e].party_key for e in expense_ids if e in self.by_id}
+            if inflow and paid:
+                seen[_habit(inflow)].append(paid)
+        for inflow in self.movements:
+            times = seen.get(_habit(inflow), [])
+            if len(times) < LEARNED_TIMES or not (
+                _can_pay_back(inflow) and self.free(inflow)
+            ):
+                continue
+            # Only what is common to every time
+            expenses = []
+            for key in sorted(set.intersection(*times)):
+                near = [
+                    m
+                    for m in self.movements
+                    if m.party_key == key
+                    and _can_be_shared(m)
+                    and self.left[m.id] > 0
+                    and (inflow.id, split_parent_id(m.id)) not in self.rejected
+                    and abs((inflow.date - m.date).days) <= SHARE_DAYS_AFTER
+                ]
+                if near:
+                    expenses.append(
+                        min(near, key=lambda m: abs((inflow.date - m.date).days))
+                    )
+            if not expenses:
+                continue
+            whole = sum(self.left[m.id] for m in expenses)
+            # A bit more than the bills is rounding; much more is another thing
+            score = 0.92 if inflow.amount <= whole * 1.05 else 0.6
+            for expense in expenses:
+                self.add(inflow, expense, MatchKind.REIMBURSEMENT, score, "learned")
 
     def reversals(self) -> None:
         for inflow in self.movements:
@@ -188,6 +267,7 @@ class _Matcher:
                 <= (m.date - expense.date).days
                 <= SHARE_DAYS_AFTER
                 and self.fits(m, expense)
+                and not _talks_about_something_else(m, expense)
             ]
             named = [(m, word) for m in near if (word := _shared_word(m, expense))]
             named_ids = {m.id for m, _ in named}
@@ -215,6 +295,13 @@ class _Matcher:
                 options.append(
                     (score - distance * 0.01, len(group), expense, group, people)
                 )
+            for movement in near:
+                # Someone asked them to buy it: a ticket, a gift...
+                if movement.amount == total and total % 1:
+                    days = abs((movement.date - expense.date).days)
+                    options.append(
+                        (0.7 - days * 0.01, 1, expense, [movement], "sameAmount")
+                    )
             for movement, word in named:
                 days = abs((movement.date - expense.date).days)
                 options.append(
@@ -252,6 +339,7 @@ def find_matches(
     matcher = _Matcher(movements, config)
     matcher.decisions()
     matcher.reversals()
+    matcher.learned()
     matcher.refunds()
     matcher.shared_expenses()
     return matcher.applied, matcher.suggested
