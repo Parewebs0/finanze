@@ -130,11 +130,18 @@ from domain.use_cases.update_labeling_rule import UpdateLabelingRule
 from domain.use_cases.update_transaction_labels import UpdateTransactionLabels
 from domain.use_cases.validate_ai_model import ValidateAIModel
 from domain.use_cases.get_ai_server_info import GetAIServerInfo
+from application.use_cases.categorizer import CategorizerService
 from domain.use_cases.get_cashflow_summary import GetCashflowSummary
 from domain.use_cases.get_recurring_movements import GetRecurringMovements
 from domain.use_cases.ignore_recurring_movement import IgnoreRecurringMovement
 from domain.use_cases.restore_recurring_movement import RestoreRecurringMovement
 from infrastructure.controller.config import QuartApp
+from infrastructure.controller.routes.categorizer import (
+    categorize_payments,
+    connect_categorizer,
+    disconnect_categorizer,
+    get_categorizer,
+)
 from infrastructure.controller.routes.cashflow_summary import cashflow_summary
 from infrastructure.controller.routes.recurring_movements import recurring_movements
 from infrastructure.controller.routes.ignore_recurring_movement import (
@@ -433,6 +440,7 @@ async def register_routes(
     get_recurring_movements_uc: GetRecurringMovements,
     ignore_recurring_movement_uc: IgnoreRecurringMovement,
     restore_recurring_movement_uc: RestoreRecurringMovement,
+    categorizer_service: CategorizerService,
     get_mcp_config_uc: GetMcpConfig,
     update_mcp_config_uc: UpdateMcpConfig,
     regenerate_mcp_token_uc: RegenerateMcpToken,
@@ -630,6 +638,22 @@ async def register_routes(
     @app.route("/api/v1/ai/local/huggingface/quants", methods=["GET"])
     async def list_hugging_face_quants_route():
         return await list_hugging_face_quants(list_hugging_face_quants_uc)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["GET"])
+    async def get_categorizer_route():
+        return await get_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["PUT"])
+    async def connect_categorizer_route():
+        return await connect_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["DELETE"])
+    async def disconnect_categorizer_route():
+        return await disconnect_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorize", methods=["POST"])
+    async def categorize_payments_route():
+        return await categorize_payments(categorizer_service)
 
     @app.route("/api/v1/cashflow", methods=["GET"])
     async def cashflow_summary_route():

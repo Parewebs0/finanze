@@ -257,7 +257,16 @@ class TestSettingsLifecycle:
         assert body["general"]["defaultCurrency"] == "JPY"
 
 
-ALL_SECTIONS = {"general", "data", "export", "importing", "assets", "labeling", "ai"}
+ALL_SECTIONS = {
+    "general",
+    "data",
+    "export",
+    "importing",
+    "assets",
+    "labeling",
+    "ai",
+    "expenseAnalysis",
+}
 
 LABELING = {
     "external": {

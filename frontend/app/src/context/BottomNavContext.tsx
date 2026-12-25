@@ -19,6 +19,7 @@ const ROOT_IDS = [
   "entities",
   "settings",
   "export",
+  "analysis",
 ] as const
 
 export type BottomNavItemId = (typeof ROOT_IDS)[number] | PinnedShortcutId
@@ -26,7 +27,7 @@ export const MIN_BAR_ITEMS = 4
 export const MAX_BAR_ITEMS = 6
 const STORAGE_KEY = "finanze-bottom-nav"
 const DEFAULT_BAR: BottomNavItemId[] = [...ROOT_IDS.slice(0, 6)]
-const DEFAULT_MENU: BottomNavItemId[] = ["settings", "export"]
+const DEFAULT_MENU: BottomNavItemId[] = [...ROOT_IDS.slice(6)]
 
 export const BOTTOM_NAV_SHORTCUTS = KNOWN_SHORTCUT_IDS.filter(
   id => __CONNECTIONS__ || id !== "market-forecast",

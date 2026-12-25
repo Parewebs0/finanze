@@ -6,6 +6,7 @@ INSTRUCTIONS = """Finanze is the user's self-hosted personal finance app. It agg
 - Use list_entities to resolve entity and account IDs before filtering by them.
 - Amounts are in the stated currency, rates and returns are fractions (0.05 = 5%).
 - Use only tools present in the current catalog; categories may be disabled in settings. When available, prefer get_net_worth for an overview and narrow down with get_positions, search_transactions or get_cashflow.
+- For questions about expenses, budgets or saving, start with get_spending_profile and get_spending_analysis, then list_spending_movements for the detail.
 - Always confirm with the user before modifying or deleting data.
 - Manual positions and contributions get new IDs after every save, re-read them before chaining changes.
 """

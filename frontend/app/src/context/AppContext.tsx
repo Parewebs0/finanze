@@ -41,6 +41,7 @@ import type {
 } from "@/types/labeling"
 import type { AccountAssetConfig } from "@/types/accountExclusions"
 import type { AIImportSettings, AISettings } from "@/types/ai"
+import type { ExpenseAnalysisConfig } from "@/types/expenseAnalysis"
 import {
   getFeatureFlags,
   subscribeFeatureFlags,
@@ -73,6 +74,7 @@ export interface AppSettings {
   data?: DataConfig
   labeling?: LabelingSettings
   ai?: AISettings
+  expenseAnalysis?: ExpenseAnalysisConfig
 }
 
 export type SettingsKey = keyof AppSettings

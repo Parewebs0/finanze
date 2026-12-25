@@ -22,6 +22,15 @@ export function getCurrencySymbol(currency: string): string {
 }
 
 // Deterministic color classes (light/dark) based on a name string
+export function fillTemplate(
+  template: string,
+  tokens: Record<string, string | number>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    String(tokens[key] ?? match),
+  )
+}
+
 export function getColorForName(
   name?: string,
   format: "class" | "hex" = "class",

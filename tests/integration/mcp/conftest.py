@@ -23,6 +23,9 @@ from application.use_cases.create_real_estate import CreateRealEstateImpl
 from application.use_cases.delete_label import DeleteLabelImpl
 from application.use_cases.delete_periodic_flow import DeletePeriodicFlowImpl
 from application.use_cases.delete_real_estate import DeleteRealEstateImpl
+from application.use_cases.expense_movements_loader import ExpenseMovementsLoader
+from application.use_cases.get_expense_analysis import GetExpenseAnalysisImpl
+from application.use_cases.get_expense_movements import GetExpenseMovementsImpl
 from application.use_cases.get_labels import GetLabelsImpl
 from application.use_cases.get_mcp_config import GetMcpConfigImpl
 from application.use_cases.get_networth_summary import GetNetworthSummaryImpl
@@ -32,6 +35,7 @@ from application.use_cases.list_real_estate import ListRealEstateImpl
 from application.use_cases.regenerate_mcp_token import RegenerateMcpTokenImpl
 from application.use_cases.register_user import RegisterUserImpl
 from application.use_cases.save_periodic_flow import SavePeriodicFlowImpl
+from application.use_cases.update_expense_analysis import UpdateExpenseAnalysisImpl
 from application.use_cases.update_label import UpdateLabelImpl
 from application.use_cases.update_mcp_config import UpdateMcpConfigImpl
 from application.use_cases.update_periodic_flow import UpdatePeriodicFlowImpl
@@ -68,6 +72,9 @@ from infrastructure.repository.real_estate.real_estate_repository import (
     RealEstateRepository,
 )
 from infrastructure.repository.settings.settings_repository import SettingsRepository
+from infrastructure.repository.transaction.transaction_repository import (
+    TransactionSQLRepository,
+)
 from infrastructure.user_files.user_data_manager import UserDataManager
 
 BASE_URL = "http://finanze.test"
@@ -83,6 +90,7 @@ class McpEnv:
     position_port: PositionPort
     config_repository: McpConfigRepository
     catalog: McpToolCatalog
+    db_client: DBClient
 
     def http(self, token: Optional[str] = None) -> httpx2.AsyncClient:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
@@ -146,9 +154,18 @@ async def mcp_env(tmp_path):
     entity_port.get_disabled_entities.return_value = []
     exchange_rate_storage = AsyncMock(spec=ExchangeRateStorage)
     exchange_rate_storage.get.return_value = {}
+    transaction_repo = TransactionSQLRepository(client=db_client)
+    expense_loader = ExpenseMovementsLoader(
+        transaction_repo, entity_port, exchange_rate_storage, config_loader
+    )
 
     real = {
         "get_settings": GetSettingsImpl(config_loader),
+        "get_expense_analysis": GetExpenseAnalysisImpl(expense_loader),
+        "get_expense_movements": GetExpenseMovementsImpl(expense_loader),
+        "update_expense_analysis": UpdateExpenseAnalysisImpl(
+            config_loader, transaction_repo
+        ),
         "get_labels": GetLabelsImpl(label_repo),
         "create_label": CreateLabelImpl(label_repo),
         "update_label": UpdateLabelImpl(label_repo),
@@ -235,6 +252,7 @@ async def mcp_env(tmp_path):
         position_port=position_port,
         config_repository=mcp_config_repo,
         catalog=catalog,
+        db_client=db_client,
     )
 
     stop.set()

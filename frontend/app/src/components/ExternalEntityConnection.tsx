@@ -61,6 +61,8 @@ interface ExternalCandidate {
   psu_types?: string[] | null
 }
 
+const ENABLE_BANKING_REDIRECT_URL = "https://finanze.me/eb/v1/entity/callback/"
+
 function listSupportedPsuTypes(
   psuTypes?: string[] | null,
 ): ExternalEntityPsuType[] {
@@ -237,8 +239,19 @@ export function useExternalEntityConnection() {
         setShowCompleteExternalModal(true)
         await openExternalAuthLink(result.link)
       }
-    } catch {
-      // ignore errors
+    } catch (error) {
+      const redirectRejected =
+        (error as { code?: string } | null)?.code === "REDIRECT_NOT_ALLOWED"
+      showToast(
+        redirectRejected
+          ? t.entities.externalConnectRedirectError.replace(
+              "{url}",
+              ENABLE_BANKING_REDIRECT_URL,
+            )
+          : t.entities.externalConnectError,
+        "error",
+        { reportable: false },
+      )
     } finally {
       setConnectingInstitutionId(null)
     }

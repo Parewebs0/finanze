@@ -24,6 +24,7 @@ from infrastructure.mcp.tools import (
     market,
     positions,
     real_estate,
+    spending,
     transactions,
 )
 from infrastructure.mcp.use_cases import McpUseCases
@@ -39,6 +40,7 @@ _MODULES = [
     flows,
     labeling,
     cashflow,
+    spending,
     market,
     crypto,
     integrations,

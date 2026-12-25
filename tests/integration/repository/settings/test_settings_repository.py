@@ -221,6 +221,7 @@ class TestLoadSections:
             "assets",
             "labeling",
             "ai",
+            "expenseAnalysis",
         }
 
     @pytest.mark.asyncio
@@ -256,6 +257,7 @@ class TestLoadSections:
             "assets",
             "labeling",
             "ai",
+            "expenseAnalysis",
         }
 
     @pytest.mark.asyncio
@@ -311,6 +313,7 @@ class TestSavePartial:
             "importing",
             "assets",
             "ai",
+            "expenseAnalysis",
         }
         settings = await repository.load()
         assert settings.labeling == labeling_settings().labeling

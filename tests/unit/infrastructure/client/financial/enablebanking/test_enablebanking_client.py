@@ -9,6 +9,7 @@ from domain.exception.exceptions import (
     ExternalProviderAppNotLinked,
     IntegrationSetupError,
     IntegrationSetupErrorCode,
+    ProviderRedirectNotAllowed,
     TooManyRequests,
 )
 from infrastructure.client.financial.enablebanking.enablebanking_client import (
@@ -241,3 +242,18 @@ class TestRequests:
 
         with pytest.raises(TooManyRequests):
             await client.get_account_balances("acc-1")
+
+
+@pytest.mark.asyncio
+async def test_start_auth_reports_a_redirect_url_missing_in_the_application(
+    rsa_private_key_pem,
+):
+    response = FakeResponse(
+        ok=False,
+        status=400,
+        text_data='{"code":400,"error":"REDIRECT_URI_NOT_ALLOWED"}',
+    )
+    client = _make_client(response, rsa_private_key_pem)
+    with pytest.raises(ProviderRedirectNotAllowed) as error:
+        await client.start_auth("Banco Santander", "ES", "state", "2026-12-31")
+    assert error.value.redirect_url == EnableBankingClient.REDIRECT_URL

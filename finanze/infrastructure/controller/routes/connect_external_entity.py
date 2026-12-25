@@ -3,6 +3,7 @@ from uuid import UUID
 from domain.exception.exceptions import (
     ProviderInstitutionNotFound,
     ProviderPsuTypeNotSupported,
+    ProviderRedirectNotAllowed,
 )
 from domain.external_entity import ConnectExternalEntityRequest, PsuType
 from domain.external_integration import ExternalIntegrationId
@@ -59,6 +60,14 @@ async def connect_external_entity(connect_external_entity_uc: ConnectExternalEnt
         return jsonify({"message": "Error: institution not found"}), 404
     except ProviderPsuTypeNotSupported:
         return jsonify({"message": "Error: psu type not supported by institution"}), 400
+    except ProviderRedirectNotAllowed as e:
+        return jsonify(
+            {
+                "code": "REDIRECT_NOT_ALLOWED",
+                "message": "Error: redirect URL not allowed by the provider app",
+                "details": {"redirect_url": e.redirect_url},
+            }
+        ), 400
     except ValueError as e:
         return jsonify({"message": f"{e}"}), 400
 

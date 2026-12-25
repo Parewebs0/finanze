@@ -5,6 +5,8 @@ from enum import Enum
 from typing import Optional
 from uuid import UUID
 
+import pytest
+
 from domain.dezimal import Dezimal
 from pydantic import BaseModel
 
@@ -79,3 +81,17 @@ class TestSerialization:
 
         assert result == '{"name":"Café","items":[1,2]}'
         assert json.loads(result)["name"] == "Café"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("TARJETA 4111111111111111 , COMISION", "TARJETA *1111 , COMISION"),
+        ("TARJ 4111 1111 1111 1111", "TARJ *1111"),
+        ("TARJ. :*981231", "TARJ. :*981231"),
+        ("REF 4111111111111112", "REF 4111111111111112"),
+        ("ES9121000418450200051332", "ES9121000418450200051332"),
+    ],
+)
+def test_full_card_numbers_are_masked_in_bank_texts(text, expected):
+    assert to_jsonable({"concept": text})["concept"] == expected

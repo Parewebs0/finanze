@@ -151,6 +151,6 @@ describe("BottomNavCard", () => {
     )
     const saved = JSON.parse(localStorage.getItem("finanze-bottom-nav")!)
     expect(saved.bar[0]).toBe("investments")
-    expect(saved.menu).toEqual(["export", "settings"])
+    expect(saved.menu).toEqual(["export", "settings", "analysis"])
   })
 })

@@ -284,6 +284,54 @@ class LabelingConfig:
     external: ExternalLabelingConfig = field(default_factory=ExternalLabelingConfig)
 
 
+@dataclass
+class ExpenseCategoryRule:
+    pattern: str
+    category: str
+    amount: Optional[float] = None
+
+
+@dataclass
+class ExpenseBudget:
+    category: str
+    amount: float
+
+
+@dataclass
+class ExpenseCategoryOverride:
+    txId: str
+    category: str
+
+
+@dataclass
+class ExpenseSplitPart:
+    id: str
+    category: str
+    amount: float
+    note: Optional[str] = None
+
+
+@dataclass
+class ExpenseTxSplit:
+    parentId: str
+    parts: list[ExpenseSplitPart] = field(default_factory=list)
+
+
+@dataclass
+class ExpenseAnalysisConfig:
+    rules: list[ExpenseCategoryRule] = field(default_factory=list)
+    budgets: list[ExpenseBudget] = field(default_factory=list)
+    overrides: list[ExpenseCategoryOverride] = field(default_factory=list)
+    # Movement ids left out of every analysis total and chart
+    excluded: list[str] = field(default_factory=list)
+    splits: list[ExpenseTxSplit] = field(default_factory=list)
+    # Projection for next month
+    planBudgets: list[ExpenseBudget] = field(default_factory=list)
+    planIncomes: list[ExpenseBudget] = field(default_factory=list)
+    # Household notes shared by the categorizer and the MCP tools
+    context: Optional[str] = None
+
+
 class SettingsSection(str, Enum):
     GENERAL = "general"
     DATA = "data"
@@ -292,6 +340,7 @@ class SettingsSection(str, Enum):
     ASSETS = "assets"
     LABELING = "labeling"
     AI = "ai"
+    EXPENSE_ANALYSIS = "expenseAnalysis"
 
 
 @dataclass
@@ -305,6 +354,9 @@ class Settings:
     assets: AssetConfig = field(default_factory=AssetConfig)
     labeling: LabelingConfig = field(default_factory=LabelingConfig)
     ai: AIConfig = field(default_factory=AIConfig)
+    expenseAnalysis: ExpenseAnalysisConfig = field(
+        default_factory=ExpenseAnalysisConfig
+    )
 
 
 @dataclass
@@ -318,6 +370,7 @@ class PartialSettings:
     assets: Optional[AssetConfig] = None
     labeling: Optional[LabelingConfig] = None
     ai: Optional[AIConfig] = None
+    expenseAnalysis: Optional[ExpenseAnalysisConfig] = None
 
     def included_sections(self) -> list[SettingsSection]:
         return [

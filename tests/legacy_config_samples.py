@@ -38,7 +38,7 @@ from infrastructure.config.config_migrator import ConfigMigrator
 SAMPLES_DIR = Path(__file__).parent / "resources" / "legacy_config"
 
 LEGACY_SECTION_KEYS = ("general", "data", "export", "importing", "assets", "labeling")
-SECTION_KEYS = (*LEGACY_SECTION_KEYS, "ai")
+SECTION_KEYS = (*LEGACY_SECTION_KEYS, "ai", "expenseAnalysis")
 V8_SECTIONS = frozenset({"general", "data", "assets", "labeling"})
 ALL_SECTIONS = frozenset(LEGACY_SECTION_KEYS)
 

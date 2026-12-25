@@ -160,7 +160,12 @@ from application.use_cases.update_transaction_labels import (
 )
 from application.use_cases.validate_ai_model import ValidateAIModelImpl
 from application.use_cases.get_ai_server_info import GetAIServerInfoImpl
+from application.use_cases.categorizer import CategorizerService
+from application.use_cases.expense_movements_loader import ExpenseMovementsLoader
 from application.use_cases.get_cashflow_summary import GetCashflowSummaryImpl
+from application.use_cases.get_expense_analysis import GetExpenseAnalysisImpl
+from application.use_cases.get_expense_movements import GetExpenseMovementsImpl
+from application.use_cases.update_expense_analysis import UpdateExpenseAnalysisImpl
 from application.use_cases.get_recurring_movements import GetRecurringMovementsImpl
 from application.use_cases.ignore_recurring_movement import (
     IgnoreRecurringMovementImpl,
@@ -389,6 +394,10 @@ from infrastructure.repository.keychain.public_keychain_repository import (
     PublicKeychainRepository,
 )
 from infrastructure.repository.labeling.label_repository import LabelRepository
+from infrastructure.categorizer.jev_client import JevCategorizerClient
+from infrastructure.repository.categorizer.categorizer_connection_repository import (
+    CategorizerConnectionRepository,
+)
 from infrastructure.repository.mcp.mcp_config_repository import McpConfigRepository
 from infrastructure.repository.cashflow.ignored_recurring_movement_repository import (
     IgnoredRecurringMovementRepository,
@@ -1336,6 +1345,20 @@ class FinanzeServer:
             periodic_flow_repository,
             auto_contrib_repository,
         )
+        expense_movements_loader = ExpenseMovementsLoader(
+            transaction_repository,
+            entity_repository,
+            exchange_rate_storage,
+            settings_repository,
+        )
+        get_expense_analysis = GetExpenseAnalysisImpl(expense_movements_loader)
+        get_expense_movements = GetExpenseMovementsImpl(expense_movements_loader)
+        update_expense_analysis = UpdateExpenseAnalysisImpl(
+            settings_repository, transaction_repository
+        )
+        categorizer_service = CategorizerService(
+            CategorizerConnectionRepository(db_client), JevCategorizerClient()
+        )
         get_recurring_movements = GetRecurringMovementsImpl(
             transaction_repository,
             label_repository,
@@ -1526,6 +1549,7 @@ class FinanzeServer:
             get_recurring_movements_uc=get_recurring_movements,
             ignore_recurring_movement_uc=ignore_recurring_movement,
             restore_recurring_movement_uc=restore_recurring_movement,
+            categorizer_service=categorizer_service,
             get_mcp_config_uc=get_mcp_config,
             update_mcp_config_uc=update_mcp_config,
             regenerate_mcp_token_uc=regenerate_mcp_token,
@@ -1584,6 +1608,9 @@ class FinanzeServer:
             get_recurring_movements=get_recurring_movements,
             ignore_recurring_movement=ignore_recurring_movement,
             restore_recurring_movement=restore_recurring_movement,
+            get_expense_analysis=get_expense_analysis,
+            get_expense_movements=get_expense_movements,
+            update_expense_analysis=update_expense_analysis,
             get_exchange_rates=get_exchange_rates,
             get_euribor_rates=get_euribor_rates,
             get_instruments=get_instruments,

@@ -11,6 +11,7 @@ from domain.exception.exceptions import (
     ExternalProviderAppNotLinked,
     IntegrationSetupError,
     IntegrationSetupErrorCode,
+    ProviderRedirectNotAllowed,
     TooManyRequests,
 )
 from domain.external_integration import ExternalIntegrationPayload
@@ -116,6 +117,8 @@ class EnableBankingClient(ConnectableIntegration):
             self._log.error(
                 "Error calling Enable Banking %s: %s %s", url, response.status, body
             )
+            if response.status == 400 and "REDIRECT_URI_NOT_ALLOWED" in body:
+                raise ProviderRedirectNotAllowed(self.REDIRECT_URL)
             response.raise_for_status()
 
         return await response.json()

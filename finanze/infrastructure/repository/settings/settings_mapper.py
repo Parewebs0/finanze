@@ -12,6 +12,7 @@ from domain.settings import (
     AIConfig,
     AssetConfig,
     DataConfig,
+    ExpenseAnalysisConfig,
     ExportConfig,
     GeneralConfig,
     ImportConfig,
@@ -30,6 +31,7 @@ SECTION_TYPES = {
     "assets": AssetConfig,
     "labeling": LabelingConfig,
     "ai": AIConfig,
+    "expenseAnalysis": ExpenseAnalysisConfig,
 }
 
 _log = logging.getLogger(__name__)

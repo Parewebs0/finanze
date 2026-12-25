@@ -23,7 +23,7 @@ describe("BottomNavContext", () => {
       "management",
       "entities",
     ])
-    expect(result.current.menu).toEqual(["settings", "export"])
+    expect(result.current.menu).toEqual(["settings", "export", "analysis"])
     expect(result.current.isCustomized).toBe(false)
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       version: 1,
@@ -65,6 +65,7 @@ describe("BottomNavContext", () => {
       "management",
       "entities",
       "export",
+      "analysis",
     ])
   })
 
@@ -93,6 +94,7 @@ describe("BottomNavContext", () => {
       "crypto",
       "settings",
       "export",
+      "analysis",
     ])
   })
 
@@ -109,6 +111,7 @@ describe("BottomNavContext", () => {
     expect(result.current.menu).toEqual([
       "settings",
       "export",
+      "analysis",
       "calculations",
       "entities",
     ])
@@ -118,7 +121,11 @@ describe("BottomNavContext", () => {
       result.current.moveToBar("calculations")
     })
     expect(result.current.bar).toHaveLength(6)
-    expect(result.current.menu).toEqual(["calculations", "entities"])
+    expect(result.current.menu).toEqual([
+      "analysis",
+      "calculations",
+      "entities",
+    ])
   })
 
   it("adds shortcuts to a free bar slot or the menu and only removes menu shortcuts", () => {
@@ -136,6 +143,7 @@ describe("BottomNavContext", () => {
     expect(result.current.menu).toEqual([
       "settings",
       "export",
+      "analysis",
       "banking",
       "calculations",
     ])
@@ -147,14 +155,14 @@ describe("BottomNavContext", () => {
     const { result, unmount } = renderNav()
     const reversed = [...result.current.bar].reverse()
     act(() => result.current.reorderBar(reversed))
-    act(() => result.current.reorderMenu(["export", "settings"]))
+    act(() => result.current.reorderMenu(["export", "settings", "analysis"]))
     act(() => {
       result.current.reorderBar(["dashboard"])
       result.current.reorderMenu(["settings", "settings"])
       result.current.reorderMenu(["settings", "crypto"])
     })
     expect(result.current.bar).toEqual(reversed)
-    expect(result.current.menu).toEqual(["export", "settings"])
+    expect(result.current.menu).toEqual(["export", "settings", "analysis"])
     expect(result.current.isCustomized).toBe(true)
     unmount()
     const restored = renderNav()

@@ -256,6 +256,12 @@ class ProviderPsuTypeNotSupported(Exception):
     pass
 
 
+class ProviderRedirectNotAllowed(Exception):
+    def __init__(self, redirect_url: str):
+        super().__init__(redirect_url)
+        self.redirect_url = redirect_url
+
+
 class TransactionNotFound(Exception):
     pass
 

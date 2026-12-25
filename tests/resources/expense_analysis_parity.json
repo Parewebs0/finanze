@@ -1,0 +1,268 @@
+{
+  "today": "2026-05-17",
+  "from_date": "2026-05-01",
+  "to_date": "2026-05-31",
+  "config": {
+    "rules": [],
+    "budgets": [
+      {
+        "category": "groceries",
+        "amount": 120
+      },
+      {
+        "category": "leisure",
+        "amount": 150
+      }
+    ],
+    "overrides": [
+      {
+        "txId": "00000000-0000-0000-0000-000000000003",
+        "category": "housing"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000004",
+        "category": "groceries"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000005",
+        "category": "groceries"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000006",
+        "category": "leisure"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000007",
+        "category": "subscriptions"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000008",
+        "category": "subscriptions"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000009",
+        "category": "subscriptions"
+      },
+      {
+        "txId": "00000000-0000-0000-0000-000000000010",
+        "category": "groceries"
+      }
+    ],
+    "excluded": [
+      "00000000-0000-0000-0000-000000000013"
+    ],
+    "splits": [
+      {
+        "parentId": "00000000-0000-0000-0000-000000000011",
+        "parts": [
+          {
+            "id": "a",
+            "category": "restaurants",
+            "amount": 60,
+            "note": "Cena"
+          },
+          {
+            "id": "b",
+            "category": "pets",
+            "amount": 25.5
+          }
+        ]
+      }
+    ]
+  },
+  "txs": [
+    {
+      "n": 1,
+      "date": "2026-04-29",
+      "type": "INFLOW",
+      "amount": 2000,
+      "name": "ABONO NOMINA ACME"
+    },
+    {
+      "n": 2,
+      "date": "2026-04-30",
+      "type": "OUTFLOW",
+      "amount": 300,
+      "name": "TRANSFERENCIA",
+      "counterparty": "MyInvestor",
+      "linked_tx": "inv-1"
+    },
+    {
+      "n": 3,
+      "date": "2026-05-02",
+      "type": "OUTFLOW",
+      "amount": 600,
+      "name": "ALQUILER MAYO"
+    },
+    {
+      "n": 4,
+      "date": "2026-05-03",
+      "type": "OUTFLOW",
+      "amount": 100.4,
+      "name": "COMPRA MERCADONA"
+    },
+    {
+      "n": 5,
+      "date": "2026-05-12",
+      "type": "OUTFLOW",
+      "amount": 49.35,
+      "name": "COMPRA LIDL"
+    },
+    {
+      "n": 6,
+      "date": "2026-05-10",
+      "type": "OUTFLOW",
+      "amount": 200,
+      "name": "CONCIERTO"
+    },
+    {
+      "n": 7,
+      "date": "2026-03-05",
+      "type": "OUTFLOW",
+      "amount": 12.99,
+      "name": "NETFLIX.COM 12/03/26"
+    },
+    {
+      "n": 8,
+      "date": "2026-04-05",
+      "type": "OUTFLOW",
+      "amount": 12.99,
+      "name": "NETFLIX.COM 12/04/26"
+    },
+    {
+      "n": 9,
+      "date": "2026-05-05",
+      "type": "OUTFLOW",
+      "amount": 13.99,
+      "name": "NETFLIX.COM 12/05/26"
+    },
+    {
+      "n": 10,
+      "date": "2026-04-10",
+      "type": "OUTFLOW",
+      "amount": 90,
+      "name": "COMPRA MERCADONA"
+    },
+    {
+      "n": 11,
+      "date": "2026-05-08",
+      "type": "OUTFLOW",
+      "amount": 100,
+      "name": "REINTEGRO CAJERO"
+    },
+    {
+      "n": 12,
+      "date": "2026-05-09",
+      "type": "FEE",
+      "amount": 3,
+      "name": "COMISION MANTENIMIENTO"
+    },
+    {
+      "n": 13,
+      "date": "2026-05-11",
+      "type": "OUTFLOW",
+      "amount": 999,
+      "name": "PAGO EXCLUIDO"
+    },
+    {
+      "n": 14,
+      "date": "2026-05-14",
+      "type": "INTEREST",
+      "amount": 1.25,
+      "name": "LIQUIDACION INTERESES"
+    },
+    {
+      "n": 15,
+      "date": "2026-05-15",
+      "type": "OUTFLOW",
+      "amount": 40,
+      "name": "TRASPASO",
+      "transfer_pair": "00000000-0000-0000-0000-000000000099"
+    },
+    {
+      "n": 16,
+      "date": "2026-05-16",
+      "type": "OUTFLOW",
+      "amount": 17.2,
+      "name": "TIENDA DESCONOCIDA"
+    }
+  ],
+  "expected": {
+    "income": 2001.25,
+    "expenses": 1423.94,
+    "invested": 300,
+    "invested_rate_pct": 15.0,
+    "by_category": {
+      "otherIncome": 2000,
+      "interest": 1.25,
+      "savingsInvestment": -300,
+      "housing": -600,
+      "groceries": -149.75,
+      "leisure": -200,
+      "subscriptions": -13.99,
+      "restaurants": -60,
+      "pets": -25.5,
+      "cashWithdrawal": -14.5,
+      "fees": -3,
+      "ownTransfer": -40,
+      "uncategorized": -17.2
+    },
+    "previous": {
+      "income": 0,
+      "expenses": 102.99
+    },
+    "rule": {
+      "needs": 749.75,
+      "wants": 374.19,
+      "savings": 300
+    },
+    "budgets": {
+      "groceries": {
+        "spent": 149.75,
+        "remaining": -29.75,
+        "pct": 124.8
+      },
+      "leisure": {
+        "spent": 200,
+        "remaining": -50,
+        "pct": 133.3
+      }
+    },
+    "recurring": [
+      {
+        "concept": "NETFLIX.COM 12/05/26",
+        "category": "subscriptions",
+        "avg": 13.32,
+        "months": 3,
+        "times": 3
+      },
+      {
+        "concept": "COMPRA MERCADONA",
+        "category": "groceries",
+        "avg": 95.2,
+        "months": 2,
+        "times": 2
+      }
+    ],
+    "evolution": {
+      "2026-03": [
+        0,
+        12.99
+      ],
+      "2026-04": [
+        0,
+        102.99
+      ],
+      "2026-05": [
+        2001.25,
+        1423.94
+      ]
+    },
+    "top_merchant": {
+      "concept": "ALQUILER MAYO",
+      "total": 600,
+      "count": 1
+    },
+    "uncategorized_count": 1
+  }
+}
