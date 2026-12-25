@@ -35,7 +35,7 @@
   ],
   "mac": {
     "category": "public.app-category.finance",
-    "icon": "./icon/Finanze.icon",
+    "icon": "./app-icon/Finanze.icon",
     "extraResources": [
       {
         "from": "native/tray-panel/build/tray-panel.node",

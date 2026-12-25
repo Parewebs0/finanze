@@ -1,0 +1,97 @@
+{
+ "fill": {
+  "linear-gradient": [
+   "srgb:0.14902,0.16471,0.20392,1.00000",
+   "srgb:0.03922,0.04314,0.05882,1.00000"
+  ],
+  "orientation": {
+   "start": {
+    "x": 0.5,
+    "y": 0
+   },
+   "stop": {
+    "x": 0.5,
+    "y": 1
+   }
+  }
+ },
+ "groups": [
+  {
+   "layers": [
+    {
+     "image-name": "dot.svg",
+     "name": "dot",
+     "glass": true,
+     "fill": {
+      "linear-gradient": [
+       "srgb:1.00000,0.86667,0.43922,1.00000",
+       "srgb:1.00000,0.60392,0.09020,1.00000"
+      ]
+     }
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.55
+   },
+   "translucency": {
+    "enabled": true,
+    "value": 0.1
+   },
+   "specular": true
+  },
+  {
+   "layers": [
+    {
+     "image-name": "top.svg",
+     "name": "top",
+     "glass": true,
+     "fill": {
+      "linear-gradient": [
+       "srgb:0.48235,0.96863,0.74510,1.00000",
+       "srgb:0.09020,0.78824,0.47059,1.00000"
+      ]
+     }
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.5
+   },
+   "translucency": {
+    "enabled": true,
+    "value": 0.25
+   },
+   "specular": true
+  },
+  {
+   "layers": [
+    {
+     "image-name": "stem.svg",
+     "name": "stem",
+     "glass": true,
+     "fill": {
+      "linear-gradient": [
+       "srgb:1.00000,1.00000,1.00000,1.00000",
+       "srgb:0.85098,0.87843,0.92549,1.00000"
+      ]
+     }
+    }
+   ],
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.5
+   },
+   "translucency": {
+    "enabled": true,
+    "value": 0.25
+   },
+   "specular": true
+  }
+ ],
+ "supported-platforms": {
+  "squares": [
+   "macOS"
+  ]
+ }
+}
