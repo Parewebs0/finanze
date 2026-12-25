@@ -2,7 +2,8 @@
 
 import calendar
 import math
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from dataclasses import field, replace
 from datetime import date, timedelta
 from enum import Enum
@@ -10,7 +11,11 @@ from typing import Optional
 from uuid import UUID
 
 from domain.cashflow import Converter
-from domain.settings import ExpenseAnalysisConfig
+from domain.settings import (
+    ExpenseAnalysisConfig,
+    ExpenseCategoryOverride,
+    ExpenseMerchantRule,
+)
 from domain.spending.categories import (
     ALL_CATEGORIES,
     CANCELLED,
@@ -37,6 +42,7 @@ from domain.spending.concept import (
     MovementKind,
     fold,
     merchant_key,
+    saved_keys,
     read_concept,
 )
 from domain.spending.rules import (
@@ -53,11 +59,14 @@ EARLY_PAYROLL_DAYS = 5
 SWEEP_AFTER_PAYROLL_DAYS = 3
 MIN_PAYROLL_MONTHS = 3
 SPLIT_SEPARATOR = "::"
+INVEST_DAYS = 7
+BIG_SUBSCRIPTION = 300
 SPLIT_REST_ID = "rest"
 
 
 class CategorySource(str, Enum):
     USER = "user"
+    ASSISTANT = "assistant"
     MATCH = "match"
     MERCHANT = "merchant"
     RULE = "rule"
@@ -83,6 +92,8 @@ class MovementMatch:
     score: float
     reason: str
     confirmed: bool = False
+    # Confirmed by an assistant on its own, not by the user
+    by_assistant: bool = False
 
 
 @dataclass
@@ -107,6 +118,8 @@ class Movement:
     person: Optional[str] = None
     note: Optional[str] = None
     pocket: Optional[str] = None
+    # What the user says it was; the note of the bank is kept apart
+    user_note: Optional[str] = None
     # Expense or income of the user's own business
     business: bool = False
     matches: list[MovementMatch] = field(default_factory=list)
@@ -124,6 +137,14 @@ class Movement:
     @property
     def party_key(self) -> str:
         return merchant_key(self.party or self.concept)
+
+
+@dataclass
+class Purchase:
+    """Investment bought at a broker, without its cash movement."""
+
+    date: date
+    amount: float
 
 
 @dataclass
@@ -169,8 +190,35 @@ def _same_person(key: str, names: set[str]) -> bool:
     )
 
 
-def _learn(txs: list[AccountTx], concepts: dict[UUID, Concept]) -> _Knowledge:
-    own_names = set()
+def _own_names(seen: Counter[str]) -> set[str]:
+    """The user is the name in most of their transfers. Others only stay when
+    they are the same name written in another way."""
+    if not seen:
+        return set()
+    main = max(seen, key=lambda name: (seen[name], len(name)))
+    # Relatives share surnames, so a common word is not enough
+    return {name for name in seen if name == main or _same_person(name, {main})}
+
+
+def _real_pairs(txs: list[AccountTx], concepts: dict[UUID, Concept]) -> set[UUID]:
+    """Transfers paired with another account of the user. Banks and rules pair by
+    amount and day, but a card payment never is one of them."""
+    known = {tx.id for tx in txs}
+    result = set()
+    for tx in txs:
+        if not tx.transfer_pair or concepts[tx.id].kind == MovementKind.CARD:
+            continue
+        other = tx.transfer_pair.tx_id
+        if other in known and concepts[other].kind == MovementKind.CARD:
+            continue
+        result.add(tx.id)
+    return result
+
+
+def _learn(
+    txs: list[AccountTx], concepts: dict[UUID, Concept], pairs: set[UUID]
+) -> _Knowledge:
+    seen_names: Counter[str] = Counter()
     months: dict[str, set[str]] = defaultdict(set)
     payers = set()
     for tx in txs:
@@ -178,8 +226,8 @@ def _learn(txs: list[AccountTx], concepts: dict[UUID, Concept]) -> _Knowledge:
         key = merchant_key(concept.merchant or concept.person)
         if not key:
             continue
-        if tx.transfer_pair and concept.person and len(key.split()) >= 2:
-            own_names.add(key)
+        if tx.id in pairs and concept.person and len(key.split()) >= 2:
+            seen_names[key] += 1
         if is_inflow(tx):
             if SALARY_NOTE.search(fold(concept.note)) or SALARY_NOTE.search(
                 fold(tx.name)
@@ -191,18 +239,29 @@ def _learn(txs: list[AccountTx], concepts: dict[UUID, Concept]) -> _Knowledge:
                     # A client that is billed, not an employer
                     months[key].discard(tx.date.strftime("%Y-%m"))
     payers |= {key for key, seen in months.items() if len(seen) >= MIN_PAYROLL_MONTHS}
-    return _Knowledge(own_names=own_names, payroll_payers=payers)
+    return _Knowledge(own_names=_own_names(seen_names), payroll_payers=payers)
 
 
 _Choice = tuple[str, CategorySource, float]
 
 
+# Revolut and others: money added with the user's own card
+_TOP_UP = re.compile(r"^(?:apple pay |google pay )?top up\b")
+
+
+def _is_own(concept: Concept, known: _Knowledge) -> bool:
+    if concept.kind == MovementKind.CARD:
+        return False
+    name = merchant_key(concept.person or concept.merchant)
+    return _same_person(name, known.own_names)
+
+
 def _income_category(tx: AccountTx, concept: Concept, known: _Knowledge) -> _Choice:
     if tx.type == TxType.INTEREST:
         return INTEREST, CategorySource.TYPE, 1
-    if concept.kind == MovementKind.REFUND:
+    if concept.kind in (MovementKind.REFUND, MovementKind.REVERSAL):
         return REFUNDS, CategorySource.RULE, 0.9
-    if concept.person and _same_person(merchant_key(concept.person), known.own_names):
+    if _is_own(concept, known) or _TOP_UP.match(fold(tx.name)):
         return OWN_TRANSFER, CategorySource.RULE, 0.9
     text = fold(f"{concept.note or ''} {tx.name or ''}")
     if INVOICE_NOTE.search(text):
@@ -223,13 +282,20 @@ def _outflow_category(tx: AccountTx, concept: Concept, known: _Knowledge) -> _Ch
         return SAVINGS_INVESTMENT, CategorySource.TYPE, 1
     if concept.kind == MovementKind.CASH:
         return CASH_WITHDRAWAL, CategorySource.RULE, 0.95
+    if _is_own(concept, known):
+        return OWN_TRANSFER, CategorySource.RULE, 0.9
     if concept.person:
-        if _same_person(merchant_key(concept.person), known.own_names):
-            return OWN_TRANSFER, CategorySource.RULE, 0.9
         if category := note_category(concept.note):
             return category, CategorySource.RULE, 0.75
         return FAMILY_FRIENDS, CategorySource.RULE, 0.5
-    if category := merchant_category(concept.merchant):
+    category = merchant_category(concept.merchant)
+    if not category and concept.kind == MovementKind.DIRECT_DEBIT:
+        # The short name may not say it, but the whole text does
+        category = merchant_category(tx.name)
+    if category:
+        if category == "subscriptions" and tx.amount >= BIG_SUBSCRIPTION:
+            # A phone from Apple, not a month of music
+            return "shopping", CategorySource.RULE, 0.7
         return category, CategorySource.RULE, 0.9
     if category := note_category(concept.note):
         return category, CategorySource.RULE, 0.75
@@ -255,16 +321,20 @@ def _choose_category(
     tx: AccountTx,
     concept: Concept,
     known: _Knowledge,
-    overrides: dict[str, str],
-    learned: dict[str, str],
+    overrides: dict[str, ExpenseCategoryOverride],
+    learned: dict[str, ExpenseMerchantRule],
     labels: dict[UUID, str],
+    paired: bool,
 ) -> _Choice:
     inflow = is_inflow(tx)
     allowed = INFLOW_CATEGORIES if inflow else OUTFLOW_CATEGORIES
     override = overrides.get(str(tx.id))
-    if override in allowed:
-        return override, CategorySource.USER, 1
-    if tx.transfer_pair:
+    if override and override.category in allowed:
+        source = (
+            CategorySource.ASSISTANT if override.byAssistant else CategorySource.USER
+        )
+        return override.category, source, 0.9 if override.byAssistant else 1
+    if paired:
         return OWN_TRANSFER, CategorySource.MATCH, 1
     if concept.pocket:
         return OWN_TRANSFER, CategorySource.RULE, 0.95
@@ -272,8 +342,10 @@ def _choose_category(
     if label and label[2] == 1:
         return label
     rule = learned.get(merchant_key(concept.merchant or concept.person))
-    if rule in allowed:
-        return rule, CategorySource.MERCHANT, 0.95
+    if rule and rule.category in allowed:
+        if rule.byAssistant:
+            return rule.category, CategorySource.ASSISTANT, 0.9
+        return rule.category, CategorySource.MERCHANT, 0.95
     choice = (_income_category if inflow else _outflow_category)(tx, concept, known)
     if label and label[2] > choice[2]:
         return label
@@ -287,10 +359,39 @@ def _is_business(
         return config.businessMovements[tx_id]
     if category == INVOICES:
         return True
-    return (
-        merchant_key(concept.merchant or concept.person) in config.businessMerchants
-        and category_group(category) == CategoryGroup.EXPENSE
+    key = merchant_key(concept.merchant or concept.person)
+    return category_group(category) == CategoryGroup.EXPENSE and any(
+        key in saved_keys(m) for m in config.businessMerchants
     )
+
+
+def _find_invested(
+    movements: list[Movement], purchases: list[Purchase]
+) -> list[Movement]:
+    """A transfer to an own account that shares no movements is only a transfer,
+    unless that money bought something there a few days later."""
+    result = {m.id: m for m in movements}
+    for purchase in sorted(purchases, key=lambda p: p.date):
+        candidates = [
+            m
+            for m in result.values()
+            if m.category == OWN_TRANSFER
+            and m.source == CategorySource.RULE
+            and m.amount < 0
+            and not m.pocket
+            and -1 <= (purchase.date - m.date).days <= INVEST_DAYS
+            # The rest may come from cash already there
+            and -m.amount * 0.95 <= purchase.amount <= -m.amount * 1.25
+        ]
+        if candidates:
+            sent = min(candidates, key=lambda m: abs(-m.amount - purchase.amount))
+            result[sent.id] = replace(
+                sent,
+                category=SAVINGS_INVESTMENT,
+                source=CategorySource.MATCH,
+                confidence=0.85,
+            )
+    return list(result.values())
 
 
 def _is_month_end(day: date) -> bool:
@@ -335,7 +436,11 @@ def _apply_matches(
         by_id[inflow.id] = replace(
             inflow,
             category=CANCELLED if reversal else REIMBURSEMENT,
-            source=CategorySource.USER if match.confirmed else CategorySource.MATCH,
+            source=CategorySource.ASSISTANT
+            if match.by_assistant
+            else CategorySource.USER
+            if match.confirmed
+            else CategorySource.MATCH,
             confidence=match.score,
             net_amount=round2(inflow.net_amount - match.amount),
             period_date=expense.period_date,
@@ -400,6 +505,7 @@ def build_ledger(
     convert: Converter,
     currency: str,
     labels: Optional[dict[UUID, str]] = None,
+    purchases: Optional[list[Purchase]] = None,
 ) -> Ledger:
     """``txs`` should be the whole history: names of the user, employers and
     clients are learned from it."""
@@ -408,18 +514,20 @@ def build_ledger(
     txs = [tx for tx in txs if tx.id is not None]
     ids = {tx.id for tx in txs}
     concepts = {tx.id: read_concept(tx.name, tx.counterparty) for tx in txs}
-    known = _learn(txs, concepts)
-    overrides = {o.txId: o.category for o in config.overrides}
+    pairs = _real_pairs(txs, concepts)
+    known = _learn(txs, concepts, pairs)
+    overrides = {o.txId: o for o in config.overrides}
     learned = {
-        r.merchant: r.category
+        key: r
         for r in config.merchantRules
         if r.category in ALL_CATEGORIES
+        for key in saved_keys(r.merchant)
     }
 
     movements = []
     internal = 0
     for tx in txs:
-        if tx.transfer_pair and tx.transfer_pair.tx_id in ids:
+        if tx.id in pairs and tx.transfer_pair.tx_id in ids:
             internal += 1
         converted = convert(abs(tx.amount), tx.currency)
         if converted is None:
@@ -427,7 +535,7 @@ def build_ledger(
         amount = round2(float(converted) * (1 if is_inflow(tx) else -1))
         concept = concepts[tx.id]
         category, source, confidence = _choose_category(
-            tx, concept, known, overrides, learned, labels or {}
+            tx, concept, known, overrides, learned, labels or {}, tx.id in pairs
         )
         day = tx.date.date()
         movements.append(
@@ -449,11 +557,12 @@ def build_ledger(
                 person=concept.person,
                 note=concept.note,
                 pocket=concept.pocket,
+                user_note=config.notes.get(str(tx.id)),
                 business=_is_business(str(tx.id), category, concept, config),
             )
         )
     movements.sort(key=lambda m: (m.date, m.id), reverse=True)
-    movements = _shift_months(movements)
+    movements = _shift_months(_find_invested(movements, purchases or []))
     applied, suggestions = find_matches(movements, config)
     movements = _apply_splits(_apply_matches(movements, applied), config)
 

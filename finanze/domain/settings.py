@@ -295,6 +295,8 @@ class ExpenseBudget:
 class ExpenseCategoryOverride:
     txId: str
     category: str
+    # Decided by an assistant on its own, not by the user
+    byAssistant: bool = False
 
 
 @dataclass
@@ -315,6 +317,7 @@ class ExpenseTxSplit:
 class ExpenseMerchantRule:
     merchant: str
     category: str
+    byAssistant: bool = False
 
 
 @dataclass
@@ -324,6 +327,7 @@ class ExpenseMatch:
 
     inflowId: str
     expenseId: Optional[str] = None
+    byAssistant: bool = False
 
 
 @dataclass
@@ -352,10 +356,18 @@ class ExpenseAnalysisConfig:
     # Categories learned per merchant or person
     merchantRules: list[ExpenseMerchantRule] = field(default_factory=list)
     matches: list[ExpenseMatch] = field(default_factory=list)
+    # Pairs that are not related; the money may still pay back something else
+    rejectedMatches: list[ExpenseMatch] = field(default_factory=list)
     # Merchants, and single movements, that belong to the user's own business
     businessMerchants: list[str] = field(default_factory=list)
     businessMovements: dict[str, bool] = field(default_factory=dict)
     savingsPockets: list[ExpenseSavingsPocket] = field(default_factory=list)
+    # What the user says a movement was, by movement id
+    notes: dict[str, str] = field(default_factory=dict)
+    # Let assistants classify what is clear without asking first
+    assistantReview: bool = False
+    # Share of the invoices received to keep for taxes
+    taxReservePct: float = 0
     # Months of spending kept as cash before considering money investable
     emergencyMonths: float = 3
 

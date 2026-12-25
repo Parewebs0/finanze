@@ -7,7 +7,7 @@ INSTRUCTIONS = """Finanze is the user's self-hosted personal finance app. It agg
 - Amounts are in the stated currency, rates and returns are fractions (0.05 = 5%).
 - Use only tools present in the current catalog; categories may be disabled in settings. When available, prefer get_net_worth for an overview and narrow down with get_positions, search_transactions or get_cashflow.
 - For advice on saving, spending or investing start with get_financial_overview. For expenses use get_spending_analysis, get_spending_trends and get_spending_insights, then list_spending_movements for the detail. They match own transfers and shared expenses, so prefer them over get_cashflow and get_recurring_movements.
-- Always confirm with the user before modifying or deleting data.
+- Always confirm with the user before modifying or deleting data. The only exception is classifying spending, when get_spending_review says the user allows it.
 - Manual positions and contributions get new IDs after every save, re-read them before chaining changes.
 """
 

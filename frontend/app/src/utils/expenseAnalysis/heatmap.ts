@@ -46,3 +46,10 @@ export function monthGrid(
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7))
   return rows
 }
+
+/** Spend that gets the strongest color: the 95th percentile, so a single huge
+ * day does not leave the rest of the year looking the same. */
+export function heatmapCeiling(data: HeatmapPoint[]): number {
+  const spent = data.map(d => d.spent).sort((a, b) => a - b)
+  return Math.max(1, spent[Math.floor((spent.length - 1) * 0.95)] ?? 1)
+}

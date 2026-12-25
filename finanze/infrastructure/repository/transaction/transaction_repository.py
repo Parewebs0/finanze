@@ -220,7 +220,7 @@ def _map_investment_row(
             market=row["market"] if row["market"] else None,
             shares=Dezimal(row["shares"]) if row["shares"] is not None else None,
             price=Dezimal(row["price"]),
-            net_amount=Dezimal(row["net_amount"]),
+            net_amount=Dezimal(row["net_amount"]) if row["net_amount"] else None,
             fees=Dezimal(row["fees"]),
             retentions=Dezimal(row["retentions"]) if row["retentions"] else None,
             order_date=(

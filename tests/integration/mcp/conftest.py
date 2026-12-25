@@ -59,6 +59,9 @@ from infrastructure.mcp.tool_catalog import McpToolCatalog
 from infrastructure.repository.db.client import DBClient
 from infrastructure.repository.db.manager import DBManager
 from infrastructure.repository.db.transaction_handler import TransactionHandler
+from infrastructure.repository.earnings_expenses.pending_flow_repository import (
+    PendingFlowRepository,
+)
 from infrastructure.repository.earnings_expenses.periodic_flow_repository import (
     PeriodicFlowRepository,
 )
@@ -171,6 +174,7 @@ async def mcp_env(tmp_path):
             external_entity_port,
             AsyncMock(spec=LastFetchesPort),
             get_networth_summary,
+            PendingFlowRepository(client=db_client),
         ),
         "get_labels": GetLabelsImpl(label_repo),
         "create_label": CreateLabelImpl(label_repo),
