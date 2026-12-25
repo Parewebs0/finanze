@@ -17,7 +17,7 @@ left a security while it had one.
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime, timedelta
 from enum import Enum
 from typing import Optional
 from uuid import UUID
@@ -25,6 +25,7 @@ from uuid import UUID
 from domain.dezimal import Dezimal
 from domain.global_position import FundType, ProductType
 from domain.tax_cost.switches import (
+    MAX_DAYS,
     OUTGOING_LEG,
     SwitchPairing,
     isin_of,
@@ -35,6 +36,7 @@ from domain.tax_cost.switches import (
 from domain.transactions import BaseInvestmentTx, FundTx, StockTx, TxType
 
 ZERO = Dezimal(0)
+PRICE_ROUNDING = Dezimal("0.001")
 
 
 class TaxCostIssue(str, Enum):
@@ -54,6 +56,11 @@ class TaxCostIssue(str, Enum):
     APPROXIMATE_SWITCH = "APPROXIMATE_SWITCH"
     # Known and unknown purchases were mixed when some units left
     UNKNOWN_ORDER = "UNKNOWN_ORDER"
+    # Several operations of the same day fit in any order, and each order gives a
+    # different cost to every destination
+    SAME_DAY_ORDER = "SAME_DAY_ORDER"
+    # Only part of the lots bought on one day left, shared out in proportion
+    SAME_DAY_PURCHASES = "SAME_DAY_PURCHASES"
     # Purchase recorded without an amount
     PURCHASE_WITHOUT_AMOUNT = "PURCHASE_WITHOUT_AMOUNT"
     # Rights, exchanges and other corporate actions
@@ -115,6 +122,46 @@ class TaxPosition:
     sales: list[TaxSale] = field(default_factory=list)
 
 
+class TaxSwitchStatus(str, Enum):
+    # Left a few days ago, the arrival is not recorded yet
+    IN_TRANSIT = "IN_TRANSIT"
+    # Too old to be on its way: it went to an entity Finanze does not know, or
+    # the arrival is missing
+    DESTINATION_UNKNOWN = "DESTINATION_UNKNOWN"
+    # Several arrivals fit. They are among the positions, without cost
+    AMBIGUOUS_DESTINATION = "AMBIGUOUS_DESTINATION"
+
+
+@dataclass
+class TaxSwitch:
+    """Units that left a security and have no known arrival."""
+
+    isin: str
+    name: str
+    product_type: ProductType
+    entity_id: UUID
+    status: TaxSwitchStatus
+    left_on: date
+    # Of the security they left
+    units: Dezimal
+    currency: str
+    history_complete: bool
+    # Missing when the entity does not report it
+    amount: Optional[Dezimal] = None
+    # Only with a complete history
+    tax_cost: Optional[Dezimal] = None
+    unrealized_tax_gain: Optional[Dezimal] = None
+    issues: list[TaxCostIssue] = field(default_factory=list)
+    lots: list[TaxLot] = field(default_factory=list)
+
+
+@dataclass
+class TaxCostReport:
+    positions: list[TaxPosition] = field(default_factory=list)
+    # Never part of the positions
+    unsettled_switches: list[TaxSwitch] = field(default_factory=list)
+
+
 @dataclass(frozen=True)
 class _Lot:
     units: Dezimal
@@ -123,10 +170,27 @@ class _Lot:
     currency: str
     cost: Optional[Dezimal] = None
     issues: frozenset[TaxCostIssue] = frozenset()
+    # Tells apart purchases of the same day, when the entity gives the time
+    moment: datetime = datetime.min
+    # Day a switch brought it into the pool
+    arrived: Optional[date] = None
 
     def take(self, units: Dezimal) -> "_Lot":
         cost = None if self.cost is None else self.cost * units / self.units
         return replace(self, units=units, cost=cost)
+
+    def flagged(self, issue: TaxCostIssue) -> "_Lot":
+        return replace(self, issues=self.issues | {issue})
+
+
+def _lot_order(lot: _Lot) -> tuple[bool, date, datetime]:
+    return lot.cost is not None, lot.day, lot.moment
+
+
+def _forget(lots: list[_Lot], day: date, issue: TaxCostIssue) -> _Lot:
+    """Joins lots into one without cost, bought at the latest on that day."""
+    issues = frozenset().union(*(lot.issues for lot in lots))
+    return _Lot(_total(lots), day, lots[0].currency, issues=issues | {issue})
 
 
 def _total(lots: list[_Lot]) -> Dezimal:
@@ -137,6 +201,14 @@ def _cost(lots: list[_Lot], currency: str) -> Optional[Dezimal]:
     if any(lot.cost is None or lot.currency != currency for lot in lots):
         return None
     return sum((lot.cost for lot in lots), ZERO)
+
+
+def _cost_alike(lots: list[_Lot]) -> bool:
+    """Whether it makes no difference which of these lots leaves first."""
+    if any(lot.cost is None for lot in lots):
+        return False
+    costs = [lot.cost / lot.units for lot in lots]
+    return max(costs) - min(costs) <= max(costs) * PRICE_ROUNDING
 
 
 class _Pool:
@@ -157,7 +229,8 @@ class _Pool:
     def take(self, units: Dezimal, day: date, currency: str) -> list[_Lot]:
         """Removes the oldest units. What the pool cannot cover has no cost."""
         self._merge_unordered(units)
-        self.lots.sort(key=lambda lot: (lot.cost is not None, lot.day))
+        self._merge_same_day_arrivals(units, day)
+        self.lots.sort(key=_lot_order)
         available = _total(self.lots)
         if units >= available - unit_tolerance(units):
             taken, self.lots = self.lots, []
@@ -175,6 +248,20 @@ class _Pool:
             return taken
         taken = []
         while units > 0:
+            first = _lot_order(self.lots[0])
+            group = [lot for lot in self.lots if _lot_order(lot) == first]
+            if (
+                self.lots[0].cost is not None
+                and _total(group) > units
+                and not _cost_alike(group)
+            ):
+                # Bought at once at different prices: none of them is older
+                ratio = units / _total(group)
+                group = [lot.flagged(TaxCostIssue.SAME_DAY_PURCHASES) for lot in group]
+                self.lots[: len(group)] = [
+                    lot.take(lot.units * (1 - ratio)) for lot in group
+                ]
+                return taken + [lot.take(lot.units * ratio) for lot in group]
             lot = self.lots.pop(0)
             if lot.units > units:
                 self.lots.insert(0, lot.take(lot.units - units))
@@ -182,6 +269,17 @@ class _Pool:
             taken.append(lot)
             units -= lot.units
         return taken
+
+    def _merge_same_day_arrivals(self, units: Dezimal, day: date) -> None:
+        """Lots brought by a switch may be older than the ones already here. If
+        some units leave that same day, they may have left before the arrival."""
+        others = [lot for lot in self.lots if lot.arrived != day]
+        if len(others) == len(self.lots) or units > _total(others):
+            return
+        arrived = [lot for lot in self.lots if lot.arrived == day]
+        if min(map(_lot_order, arrived)) >= max(map(_lot_order, others)):
+            return
+        self.lots = [_forget(self.lots, day, TaxCostIssue.SAME_DAY_ORDER)]
 
     def _merge_unordered(self, units: Dezimal) -> None:
         """Units without a date may be older or newer than a known lot, so when
@@ -193,15 +291,9 @@ class _Pool:
         mixed = [lot for lot in self.lots if lot.cost is None or lot.day < horizon]
         if len(mixed) == len(unknown) or units >= _total(mixed):
             return
-        issues = frozenset().union(*(lot.issues for lot in mixed))
-        self.lots = [
-            _Lot(
-                _total(mixed),
-                horizon,
-                unknown[0].currency,
-                issues=issues | {TaxCostIssue.UNKNOWN_ORDER},
-            )
-        ] + [lot for lot in self.lots if lot.cost is not None and lot.day >= horizon]
+        self.lots = [_forget(mixed, horizon, TaxCostIssue.UNKNOWN_ORDER)] + [
+            lot for lot in self.lots if lot.cost is not None and lot.day >= horizon
+        ]
 
 
 _SOLD = {TxType.SELL}
@@ -227,6 +319,7 @@ class _Engine:
     ):
         self.pools: dict[str, _Pool] = defaultdict(_Pool)
         self.sales: dict[str, list[TaxSale]] = defaultdict(list)
+        self.unsettled: list[tuple[BaseInvestmentTx, list[_Lot]]] = []
         self._gaps = gaps
         # Changing custodian does not touch the pool of the ISIN
         custody = {
@@ -241,8 +334,13 @@ class _Engine:
             for pair in pairing.pairs
             if not pair.is_custody_move
         }
-        self._paired_outgoing = {id(p.outgoing) for p in self._pairs.values()}
+        self._paired_outgoing = {
+            id(p.outgoing): isin_of(p.incoming) for p in self._pairs.values()
+        }
         self._ambiguous = pairing.ambiguous
+        # Exits of a security whose order that day is not known
+        self._tied: dict[int, list[BaseInvestmentTx]] = {}
+        self._order_matters: dict[int, bool] = {}
         self._moving: dict[int, list[_Lot]] = {}
 
     def run(self) -> None:
@@ -250,6 +348,7 @@ class _Engine:
         for tx in self._txs:
             by_day[self._day(tx)].append(tx)
         for day in sorted(by_day):
+            self._find_tied_exits(by_day[day])
             split_today: set[str] = set()
             for tx in self._in_order(by_day[day]):
                 if tx.type == TxType.SPLIT:
@@ -267,7 +366,9 @@ class _Engine:
 
     def _in_order(self, txs: list[BaseInvestmentTx]) -> Iterator[BaseInvestmentTx]:
         """Within a day units arrive before leaving, following chained switches."""
-        pending = sorted(txs, key=lambda tx: _RANK.get(tx.type, 2))
+        pending = sorted(
+            txs, key=lambda tx: (_RANK.get(tx.type, 2), *_exit_order(tx, txs))
+        )
 
         def is_ready(tx: BaseInvestmentTx) -> bool:
             if tx.type in _REMOVES:
@@ -286,6 +387,35 @@ class _Engine:
             pending = [other for other in pending if other is not tx]
             yield tx
 
+    def _find_tied_exits(self, txs: list[BaseInvestmentTx]) -> None:
+        tied: dict[tuple, list[BaseInvestmentTx]] = defaultdict(list)
+        for tx in txs:
+            if tx.type in _REMOVES and units_of(tx) > 0:
+                tied[(isin_of(tx), *_exit_order(tx, txs))].append(tx)
+        for exits in tied.values():
+            # With one destination the total is the same in any order
+            if len({self._destination(tx) for tx in exits}) > 1:
+                self._tied.update({id(tx): exits for tx in exits})
+
+    def _destination(self, tx: BaseInvestmentTx) -> str:
+        if tx.type in _SOLD:
+            return "SOLD"
+        return self._paired_outgoing.get(id(tx), str(id(tx)))
+
+    def _exit(self, tx: BaseInvestmentTx, units: Dezimal, day: date) -> list[_Lot]:
+        pool = self.pools[isin_of(tx)]
+        exits = self._tied.get(id(tx), [])
+        if exits and id(tx) not in self._order_matters:
+            probe = _Pool()
+            probe.lots = list(pool.lots)
+            lots = probe.take(sum(map(units_of, exits), ZERO), day, tx.currency)
+            is_alike = len({lot.day for lot in lots}) == 1 and _cost_alike(lots)
+            self._order_matters.update({id(other): not is_alike for other in exits})
+        taken = self._checked(tx, pool.take(units, day, tx.currency), day)
+        if self._order_matters.get(id(tx)):
+            return [_forget(taken, day, TaxCostIssue.SAME_DAY_ORDER)]
+        return taken
+
     def _apply(self, tx: BaseInvestmentTx, day: date) -> None:
         pool = self.pools[isin_of(tx)]
         units = units_of(tx)
@@ -302,11 +432,13 @@ class _Engine:
         elif tx.type in _ARRIVED:
             pool.add(self._arrival(tx, units, day))
         elif tx.type in _REMOVES:
-            taken = self._checked(tx, pool.take(units, day, tx.currency), day)
+            taken = self._exit(tx, units, day)
             if tx.type in _SOLD:
                 self.sales[isin_of(tx)].append(_sale(tx, units, day, taken))
             elif id(tx) in self._paired_outgoing:
                 self._moving[id(tx)] = taken
+            elif tx.type in OUTGOING_LEG.values():
+                self.unsettled.append((tx, taken))
 
     def _checked(
         self, tx: BaseInvestmentTx, taken: list[_Lot], day: date
@@ -338,9 +470,29 @@ class _Engine:
         ratio = units / _total(lots)
         extra = frozenset() if pair.exact else {TaxCostIssue.APPROXIMATE_SWITCH}
         return [
-            replace(lot, units=lot.units * ratio, issues=lot.issues | extra)
+            replace(
+                lot,
+                units=lot.units * ratio,
+                issues=lot.issues | extra,
+                arrived=day,
+            )
             for lot in lots
         ]
+
+
+def _exit_order(
+    tx: BaseInvestmentTx, txs: list[BaseInvestmentTx]
+) -> tuple[datetime, datetime]:
+    moment = _moment(tx.date)
+    # The day it was requested only helps when every operation has it
+    if any(other.order_date is None for other in txs if isin_of(other) == isin_of(tx)):
+        return moment, moment
+    return moment, _moment(tx.order_date)
+
+
+def _moment(value: datetime) -> datetime:
+    # Some entities give the time zone and others do not
+    return value.replace(tzinfo=None)
 
 
 def _find_gaps(pools: dict[str, _Pool], held: dict[str, Dezimal]) -> _Gaps:
@@ -382,7 +534,7 @@ def _purchase(tx: BaseInvestmentTx, units: Dezimal, day: date) -> _Lot:
         cost = tx.net_amount
     if cost <= 0:
         return _unknown(tx, units, day, TaxCostIssue.PURCHASE_WITHOUT_AMOUNT)
-    return _Lot(units, day, tx.currency, cost)
+    return _Lot(units, day, tx.currency, cost, moment=_moment(tx.date))
 
 
 def _sale(
@@ -473,9 +625,46 @@ def _position(
     )
 
 
-def build_tax_positions(
-    txs: list[BaseInvestmentTx], holdings: list[Holding]
-) -> list[TaxPosition]:
+def _unsettled_switch(
+    tx: BaseInvestmentTx, taken: list[_Lot], is_ambiguous: bool, today: date
+) -> TaxSwitch:
+    left_on = tx.date.date()
+    status = TaxSwitchStatus.DESTINATION_UNKNOWN
+    if is_ambiguous:
+        status = TaxSwitchStatus.AMBIGUOUS_DESTINATION
+    elif today - left_on <= timedelta(days=MAX_DAYS):
+        status = TaxSwitchStatus.IN_TRANSIT
+    issues = set().union(*(lot.issues for lot in taken))
+    if any(lot.currency != tx.currency for lot in taken):
+        issues.add(TaxCostIssue.CURRENCY_MISMATCH)
+    if tx.currency != "EUR":
+        issues.add(TaxCostIssue.NOT_IN_EUROS)
+    cost = _cost(taken, tx.currency)
+    # Entities moving stocks to another broker often report no amount
+    amount = tx.amount if tx.amount > 0 else None
+    return TaxSwitch(
+        isin=isin_of(tx),
+        name=tx.name,
+        product_type=tx.product_type,
+        entity_id=tx.entity.id,
+        status=status,
+        left_on=left_on,
+        units=round(units_of(tx), 6),
+        currency=tx.currency,
+        history_complete=cost is not None,
+        amount=None if amount is None else round(amount, 2),
+        tax_cost=None if cost is None else round(cost, 2),
+        unrealized_tax_gain=None
+        if cost is None or amount is None
+        else round(amount - cost, 2),
+        issues=sorted(issues, key=lambda issue: issue.value),
+        lots=_output_lots(taken),
+    )
+
+
+def build_tax_cost(
+    txs: list[BaseInvestmentTx], holdings: list[Holding], today: date
+) -> TaxCostReport:
     groups: dict[str, list[Holding]] = defaultdict(list)
     for index, holding in enumerate(holdings):
         if holding.units <= 0:
@@ -491,11 +680,17 @@ def build_tax_positions(
     held = {isin: sum((h.units for h in g), ZERO) for isin, g in groups.items()}
     engine = _Engine(txs, pairing, _find_gaps(draft.pools, held))
     engine.run()
-    return [
-        _position(
-            group,
-            engine.pools[isin].lots if isin in engine.pools else [],
-            engine.sales.get(isin, []),
-        )
-        for isin, group in groups.items()
-    ]
+    return TaxCostReport(
+        positions=[
+            _position(
+                group,
+                engine.pools[isin].lots if isin in engine.pools else [],
+                engine.sales.get(isin, []),
+            )
+            for isin, group in groups.items()
+        ],
+        unsettled_switches=[
+            _unsettled_switch(tx, taken, id(tx) in pairing.ambiguous, today)
+            for tx, taken in engine.unsettled
+        ],
+    )

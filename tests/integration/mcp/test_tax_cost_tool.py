@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -24,6 +24,7 @@ from infrastructure.repository.transaction.transaction_repository import (
 )
 
 OLD, NEW, UNKNOWN = "IE00DEMO0001", "IE00DEMO0002", "IE00DEMO0003"
+LEAVING = "IE00DEMO0004"
 
 
 @pytest.mark.asyncio
@@ -71,13 +72,16 @@ async def test_tax_cost_follows_a_switch_stored_as_two_transactions(mcp_env):
             initial_investment=Dezimal(initial_investment),
         )
 
+    two_days_ago = datetime.now() - timedelta(days=2)
     transactions = TransactionSQLRepository(client=mcp_env.db_client)
     await transactions.save(
         Transactions(
             investment=[
                 tx(TxType.BUY, OLD, datetime(2024, 1, 10), 100, 1000),
                 tx(TxType.TRANSFER_OUT, OLD, datetime(2025, 1, 10), 100, 1500),
-                tx(TxType.TRANSFER_IN, NEW, datetime(2025, 1, 14), 50, 1500),
+                tx(TxType.TRANSFER_IN, NEW, datetime(2025, 1, 22), 50, 1500),
+                tx(TxType.BUY, LEAVING, datetime(2024, 3, 10), 10, 200),
+                tx(TxType.TRANSFER_OUT, LEAVING, two_days_ago, 10, 250),
             ],
             account=[],
         )
@@ -109,7 +113,8 @@ async def test_tax_cost_follows_a_switch_stored_as_two_transactions(mcp_env):
         result = await client.call_tool("get_tax_cost", {})
 
     assert "ESTIMATE" in tool.description
-    assert "tax data of the fund manager" in tool.description
+    assert "does not replace the tax data" in tool.description
+    assert "average_buy_price from get_positions are NOT" in tool.description
     assert not result.is_error, result.content[0].text
     report = json.loads(result.content[0].text)
     assert report["estimate"] is True
@@ -123,6 +128,11 @@ async def test_tax_cost_follows_a_switch_stored_as_two_transactions(mcp_env):
     assert unknown["history_complete"] is False
     assert unknown["issues"] == ["UNITS_NOT_IN_HISTORY"]
     assert "tax_cost" not in unknown
+    [travelling] = report["unsettled_switches"]
+    assert travelling["status"] == "IN_TRANSIT"
+    assert travelling["isin"] == LEAVING
+    assert travelling["tax_cost"] == 200
+    assert travelling["lots"][0]["acquired"] == "2024-03-10"
     assert mcp_env.catalog.get("get_tax_cost").category.value == "positions"
 
 

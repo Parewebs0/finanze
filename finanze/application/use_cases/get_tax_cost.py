@@ -1,8 +1,11 @@
+from datetime import datetime
+
 from application.ports.entity_port import EntityPort
 from application.ports.position_port import PositionPort
 from application.ports.transaction_port import TransactionPort
+from dateutil.tz import tzlocal
 from domain.global_position import FundType, PositionQueryRequest, ProductType
-from domain.tax_cost.lots import Holding, TaxPosition, build_tax_positions
+from domain.tax_cost.lots import Holding, TaxCostReport, build_tax_cost
 from domain.use_cases.get_tax_cost import GetTaxCost, TaxCostQuery
 
 _PRODUCTS = [ProductType.FUND, ProductType.STOCK_ETF]
@@ -19,7 +22,7 @@ class GetTaxCostImpl(GetTaxCost):
         self._transaction_port = transaction_port
         self._entity_port = entity_port
 
-    async def execute(self, query: TaxCostQuery) -> list[TaxPosition]:
+    async def execute(self, query: TaxCostQuery) -> TaxCostReport:
         disabled = [e.id for e in await self._entity_port.get_disabled_entities()]
         txs = await self._transaction_port.get_all(
             excluded_entities=disabled, product_types=_PRODUCTS
@@ -45,9 +48,18 @@ class GetTaxCostImpl(GetTaxCost):
             # Pension plans have no capital gains to compute
             if entry.type != FundType.PENSION_FUND
         ]
-        result = build_tax_positions(txs.investment or [], holdings)
+        report = build_tax_cost(
+            txs.investment or [], holdings, datetime.now(tzlocal()).date()
+        )
         # Filtered at the end: FIFO needs what is held everywhere
         if query.entities:
             chosen = set(query.entities)
-            result = [p for p in result if chosen.intersection(p.entity_ids)]
-        return result
+            report = TaxCostReport(
+                positions=[
+                    p for p in report.positions if chosen.intersection(p.entity_ids)
+                ],
+                unsettled_switches=[
+                    s for s in report.unsettled_switches if s.entity_id in chosen
+                ],
+            )
+        return report

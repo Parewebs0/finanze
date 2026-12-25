@@ -55,11 +55,11 @@ async def test_holdings_are_added_up_before_filtering_by_entity():
     everything = await use_case.execute(TaxCostQuery())
     chosen = await use_case.execute(TaxCostQuery(entities=[first.id]))
 
-    assert [(p.isin, p.units) for p in everything] == [
+    assert [(p.isin, p.units) for p in everything.positions] == [
         ("FUND-A", Dezimal(15)),
         ("STOCK-A", Dezimal(1)),
     ]
-    assert [(p.isin, p.units) for p in chosen] == [("FUND-A", Dezimal(15))]
+    assert [(p.isin, p.units) for p in chosen.positions] == [("FUND-A", Dezimal(15))]
     assert transaction_port.get_all.await_args.kwargs["excluded_entities"] == [
         disabled.id
     ]

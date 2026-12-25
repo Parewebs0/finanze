@@ -7,7 +7,12 @@ from domain.dezimal import Dezimal
 from domain.entity import Entity, EntityOrigin, EntityType
 from domain.fetch_record import DataSource
 from domain.global_position import FundType, ProductType
-from domain.tax_cost.lots import Holding, TaxCostIssue, build_tax_positions
+from domain.tax_cost.lots import (
+    Holding,
+    TaxCostIssue,
+    TaxSwitchStatus,
+    build_tax_cost,
+)
 from domain.tax_cost.switches import pair_switches
 from domain.transactions import FundTx, StockTx, TxType
 
@@ -69,6 +74,18 @@ def switch(source, day_out, units_out, target, day_in, units_in, amount, **kwarg
 
 def held(isin, units, value, entity=BROKER, currency="EUR", product=ProductType.FUND):
     return Holding(isin, isin, product, _d(units), _d(value), currency, entity.id)
+
+
+TODAY = date(2025, 1, 1)
+
+
+def build_tax_positions(txs, holdings):
+    return build_tax_cost(txs, holdings, TODAY).positions
+
+
+def unsettled(txs, *holdings, today):
+    report = build_tax_cost(txs, list(holdings), date.fromisoformat(today))
+    return report.unsettled_switches
 
 
 def one(txs, *holdings):
@@ -229,6 +246,15 @@ class TestSwitches:
 
         assert lots(position) == [("2020-01-10", 10, 1000)]
 
+    def test_the_same_units_passing_through_a_fund_are_not_a_custody_move(self):
+        txs = [
+            TWO_BUYS[0],
+            *switch(A, "2021-02-01", 100, B, "2021-02-03", 50, 1500),
+            *switch(B, "2021-02-03", 50, C, "2021-02-10", 10, 1510),
+        ]
+
+        assert lots(one(txs, held(C, 10, 1500))) == [("2020-01-10", 10, 1000)]
+
     def test_lots_received_are_sold_by_their_original_date(self):
         txs = [
             TWO_BUYS[0],
@@ -285,6 +311,68 @@ class TestSwitches:
         position = one(txs, held(B, 20, 5100))
 
         assert lots(position) == [("2020-01-10", 10, 1000), ("2021-01-10", 10, 2000)]
+
+
+class TestSameDay:
+    def _split_switch(self, first="2022-01-10", second="2022-01-10", **kwargs):
+        """Fund A goes into B and C on the same day."""
+        return [
+            *TWO_BUYS,
+            fund(TxType.TRANSFER_OUT, A, second, 100, 2700, **kwargs),
+            fund(TxType.TRANSFER_OUT, A, first, 100, 2500, **kwargs),
+            fund(TxType.TRANSFER_IN, B, "2022-01-13", 10, 2500),
+            fund(TxType.TRANSFER_IN, C, "2022-01-13", 10, 2700),
+        ]
+
+    def test_a_fund_split_in_two_without_times_is_not_guessed(self):
+        positions = build_tax_positions(
+            self._split_switch(), [held(B, 10, 1), held(C, 10, 1)]
+        )
+
+        for position in positions:
+            assert_no_cost(position, TaxCostIssue.SAME_DAY_ORDER)
+
+    def test_the_time_tells_which_left_first(self):
+        txs = self._split_switch("2022-01-10T09:00", "2022-01-10T12:00")
+
+        first, second = build_tax_positions(txs, [held(B, 10, 1), held(C, 10, 1)])
+
+        assert (first.tax_cost, second.tax_cost) == (_d(1000), _d(2000))
+
+    def test_the_order_does_not_matter_with_a_single_lot(self):
+        txs = self._split_switch()[2:] + [fund(TxType.BUY, A, "2020-01-10", 200, 3000)]
+
+        first, second = build_tax_positions(txs, [held(B, 10, 1), held(C, 10, 1)])
+
+        assert (first.tax_cost, second.tax_cost) == (_d(1500), _d(1500))
+
+    def test_older_lots_arriving_the_day_some_units_leave(self):
+        txs = [
+            TWO_BUYS[0],
+            fund(TxType.BUY, B, "2021-01-10", 10, 700),
+            *switch(A, "2022-01-10", 100, B, "2022-01-13", 10, 1500),
+            fund(TxType.SELL, B, "2022-01-13", 10, 1500),
+        ]
+
+        position = one(txs, held(B, 10, 1500))
+
+        assert_no_cost(position, TaxCostIssue.SAME_DAY_ORDER)
+        assert position.sales[0].tax_cost is None
+
+    def test_lots_bought_on_the_same_day_leave_in_proportion(self):
+        txs = [
+            fund(TxType.BUY, A, "2020-01-10", 100, 1000),
+            fund(TxType.BUY, B, "2020-01-10", 100, 3000),
+            *switch(A, "2022-01-10", 100, C, "2022-01-13", 100, 2500),
+            *switch(B, "2022-01-10", 100, C, "2022-01-13", 100, 2700),
+            fund(TxType.SELL, C, "2023-01-10", 50, 1500),
+        ]
+
+        position = one(txs, held(C, 150, 4000))
+
+        assert position.tax_cost == _d(3000)
+        assert position.sales[0].tax_cost == _d(1000)
+        assert position.issues == [TaxCostIssue.SAME_DAY_PURCHASES]
 
 
 class TestNothingIsInvented:
@@ -430,12 +518,108 @@ class TestNothingIsInvented:
         assert all(TaxCostIssue.NO_ISIN in p.issues for p in positions)
 
 
+class TestUnsettledSwitches:
+    LEAVING = fund(TxType.TRANSFER_OUT, A, "2022-01-10", 150, 3750)
+
+    def test_in_transit_keeps_cost_and_dates_apart_from_the_positions(self):
+        report = build_tax_cost(
+            [*TWO_BUYS, self.LEAVING], [held(A, 50, 1300)], date(2022, 1, 24)
+        )
+
+        [position] = report.positions
+        assert position.tax_cost == _d(1000)
+        assert position.sales == []
+        [travelling] = report.unsettled_switches
+        assert travelling.status == TaxSwitchStatus.IN_TRANSIT
+        assert (travelling.isin, travelling.left_on) == (A, date(2022, 1, 10))
+        assert travelling.units == _d(150)
+        assert travelling.history_complete is True
+        assert travelling.tax_cost == _d(2000)
+        assert travelling.unrealized_tax_gain == _d(1750)
+        assert lots(travelling) == [
+            ("2020-01-10", 100, 1000),
+            ("2021-01-10", 50, 1000),
+        ]
+
+    def test_nothing_is_left_once_it_arrives(self):
+        arrival = fund(TxType.TRANSFER_IN, B, "2022-01-22", 300, 3750)
+
+        report = build_tax_cost(
+            [*TWO_BUYS, self.LEAVING, arrival],
+            [held(A, 50, 1300), held(B, 300, 4000)],
+            date(2022, 1, 24),
+        )
+
+        assert report.unsettled_switches == []
+        assert [p.tax_cost for p in report.positions] == [_d(1000), _d(2000)]
+
+    def test_after_two_weeks_the_destination_is_unknown(self):
+        [left] = unsettled(
+            [*TWO_BUYS, self.LEAVING], held(A, 50, 1300), today="2022-01-25"
+        )
+
+        assert left.status == TaxSwitchStatus.DESTINATION_UNKNOWN
+        assert left.tax_cost == _d(2000)
+
+    def test_in_transit_without_a_reliable_cost(self):
+        [travelling] = unsettled(
+            [*TWO_BUYS, self.LEAVING], held(A, 80, 1300), today="2022-01-12"
+        )
+
+        assert_no_cost(travelling, TaxCostIssue.INCOMPLETE_ORIGIN)
+        assert lots(travelling) == [(None, 150, None)]
+
+    def test_one_arrival_that_fits_two_exits_settles_neither(self):
+        txs = [
+            fund(TxType.BUY, A, "2020-01-10", 100, 1000),
+            fund(TxType.BUY, B, "2021-01-10", 100, 2000),
+            fund(TxType.TRANSFER_OUT, A, "2022-01-10", 100, 2500),
+            fund(TxType.TRANSFER_OUT, B, "2022-01-11", 100, 2500),
+            fund(TxType.TRANSFER_IN, C, "2022-01-14", 10, 2500),
+        ]
+
+        report = build_tax_cost(txs, [held(C, 10, 2500)], date(2022, 1, 15))
+
+        assert_no_cost(report.positions[0], TaxCostIssue.AMBIGUOUS_SWITCH)
+        assert [(s.isin, s.status, s.tax_cost) for s in report.unsettled_switches] == [
+            (A, TaxSwitchStatus.AMBIGUOUS_DESTINATION, _d(1000)),
+            (B, TaxSwitchStatus.AMBIGUOUS_DESTINATION, _d(2000)),
+        ]
+
+    def test_stock_moving_to_another_broker_without_amount(self):
+        txs = [
+            stock(TxType.BUY, "STOCK-A", "2020-01-10", 10, 100),
+            stock(TxType.TRANSFER_OUT, "STOCK-A", "2022-01-10", 10, 0),
+        ]
+
+        [travelling] = unsettled(txs, today="2022-01-12")
+
+        assert travelling.tax_cost == _d(100)
+        assert travelling.amount is None
+        assert travelling.unrealized_tax_gain is None
+
+
 class TestPairing:
     def _pairs(self, txs):
         return [(p.outgoing.isin, p.incoming.isin) for p in pair_switches(txs).pairs]
 
     def test_dates_too_far_apart(self):
-        assert self._pairs(switch(A, "2022-01-01", 1, B, "2022-01-09", 1, 500)) == []
+        assert self._pairs(switch(A, "2022-01-01", 1, B, "2022-01-16", 1, 500)) == []
+
+    @pytest.mark.parametrize(
+        "leaves, arrives",
+        [
+            (TxType.TRANSFER_OUT, TxType.TRANSFER_IN),
+            (TxType.SWITCH_FROM, TxType.SWITCH_TO),
+        ],
+    )
+    def test_the_money_can_travel_for_two_weeks(self, leaves, arrives):
+        txs = [
+            fund(leaves, A, "2022-01-01", 1, 500),
+            fund(arrives, B, "2022-01-15", 1, 500),
+        ]
+
+        assert self._pairs(txs) == [(A, B)]
 
     def test_subscription_well_before_the_redemption(self):
         assert self._pairs(switch(A, "2022-01-05", 1, B, "2022-01-02", 1, 500)) == []

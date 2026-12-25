@@ -15,8 +15,9 @@ OUTGOING_LEG = {
     TxType.SWITCH_TO: TxType.SWITCH_FROM,
     TxType.TRANSFER_IN: TxType.TRANSFER_OUT,
 }
-# Same windows and tolerance the gains timeline uses to net out switches
-MAX_DAYS = {TxType.SWITCH_TO: 1, TxType.TRANSFER_IN: 7}
+# Same limit and tolerance the gains timeline uses: the money can spend days out
+# of both funds
+MAX_DAYS = 14
 AMOUNT_TOLERANCE = Dezimal("0.02")
 # Some brokers date the subscription the day before the redemption
 MAX_DAYS_EARLY = 1
@@ -60,14 +61,19 @@ def _could_pair(incoming: BaseInvestmentTx, outgoing: BaseInvestmentTx) -> bool:
     if OUTGOING_LEG[incoming.type] != outgoing.type:
         return False
     days = (incoming.date.date() - outgoing.date.date()).days
-    return -MAX_DAYS_EARLY <= days <= MAX_DAYS[incoming.type]
+    return -MAX_DAYS_EARLY <= days <= MAX_DAYS
+
+
+def _account(tx: BaseInvestmentTx) -> tuple:
+    return tx.entity.id, tx.entity_account_id
 
 
 def _same_security(incoming: BaseInvestmentTx, outgoing: BaseInvestmentTx) -> bool:
     """The same security moved to another custodian."""
     units = units_of(outgoing)
     return (
-        isin_of(incoming) == isin_of(outgoing)
+        _account(incoming) != _account(outgoing)
+        and isin_of(incoming) == isin_of(outgoing)
         and units > 0
         and abs(units_of(incoming) - units) <= unit_tolerance(units)
     )
