@@ -1871,7 +1871,8 @@
       "REPLAYED_POSITIONS": "Some positions were rebuilt from transactions.",
       "INFERRED_FLOWS": "Some movements were deduced from changes in quantity or cost, so contributions and returns are estimates.",
       "ORPHAN_SELLS": "Some sales have no matching purchase and were left out of the gain, so the position history is incomplete.",
-      "PARTIAL_COST_BASIS": "Some positions have no recorded cost, so the gain only covers those that do."
+      "PARTIAL_COST_BASIS": "Some positions have no recorded cost, so the gain only covers those that do.",
+      "FUNDS_IN_TRANSIT": "A transfer between funds has not settled yet. The money on its way still counts in the value."
     }
   },
   "export": {

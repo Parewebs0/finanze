@@ -1,7 +1,14 @@
-from typing import Annotated, Optional
+from dataclasses import replace
+from typing import Annotated, Iterable, Optional
 
 from domain.auto_contributions import ContributionQueryRequest
-from domain.gains_timeline import GainsAssetFilter, GainsTimelineQuery
+from domain.dezimal import Dezimal
+from domain.gains_timeline import (
+    GainsAssetFilter,
+    GainsMetrics,
+    GainsTimelinePoint,
+    GainsTimelineQuery,
+)
 from domain.global_position import PositionQueryRequest, ProductType
 from domain.historic import HistoricQueryRequest, HistoricSortBy, SortOrder
 from domain.networth_summary import NetworthSummaryQuery
@@ -19,6 +26,7 @@ from infrastructure.mcp.tools.common import (
     PointsGranularity,
     ProductTypes,
     ToDate,
+    group_by_period,
     resolve_currency,
     sample,
 )
@@ -30,6 +38,49 @@ RealFilter = Annotated[
         description="true: only data fetched from entities, false: only manually added or imported data. Omit for both."
     ),
 ]
+
+
+def _compound_period_return(
+    last: GainsMetrics, period: Iterable[Optional[GainsMetrics]]
+) -> GainsMetrics:
+    returns = [
+        metrics.period_return
+        for metrics in period
+        if metrics is not None and metrics.period_return is not None
+    ]
+    if not returns:
+        return last
+    growth = Dezimal(1)
+    for period_return in returns:
+        growth *= 1 + period_return
+    return replace(last, period_return=growth - 1)
+
+
+def sample_gains(
+    points: list[GainsTimelinePoint], granularity: Granularity
+) -> list[GainsTimelinePoint]:
+    """Keeps the last point of each period, with the return of the whole period.
+
+    The timeline is daily, so the return of the last day alone says nothing about
+    the period, and it is zero whenever that day is not a trading one.
+    """
+    if granularity == Granularity.DAY:
+        return points
+    return [
+        replace(
+            period[-1],
+            metrics=_compound_period_return(
+                period[-1].metrics, (point.metrics for point in period)
+            ),
+            breakdown={
+                key: _compound_period_return(
+                    metrics, (point.breakdown.get(key) for point in period)
+                )
+                for key, metrics in period[-1].breakdown.items()
+            },
+        )
+        for period in group_by_period(points, granularity, lambda p: p.date)
+    ]
 
 
 def register(registry: ToolRegistry, ucs: McpUseCases):
@@ -117,7 +168,12 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             bool, Field(description="Include per asset metrics in each point.")
         ] = False,
     ):
-        """Get investment performance over time: value, cost basis, net contributions, gain, period return and index per point, plus XIRR and data quality warnings."""
+        """Get investment performance over time: value, cost basis, net contributions, gain, period return and index per point, plus XIRR and data quality warnings.
+
+        value, cost_basis, net_contributions, gain and index are as of the point date; period_return is the time-weighted return of the whole sampled period (as a fraction, net of contributions), not of its last day. gain is value minus net_contributions, and also minus opening_value when from_date is set.
+        cost_basis and net_contributions are not meant to match. cost_basis is the acquisition cost of what is held now, as reported by the entity when available. net_contributions is the money put in minus the money taken out: a sale takes out its full proceeds, so realized gains lower it, as dividends do, while fees raise it. Fund transfers (SWITCH_FROM/SWITCH_TO, TRANSFER_OUT/TRANSFER_IN) leave net_contributions unchanged once both legs settle, but cost_basis moves if the entity restates the cost of the target fund at its market value.
+        Money travelling between two funds stays in value, at the amount that left. The FUNDS_IN_TRANSIT warning is present while the last point includes it. An outgoing transfer without its arriving side is assumed to be on its way for 14 days, and counts as a withdrawal after that.
+        PARTIAL_COST_BASIS means a transfer came from a fund without known purchases: its money counts as contributed when it arrived, so earlier gains are missing."""
         base_currency = await resolve_currency(ucs, currency)
         timeline = await ucs.get_gains_timeline.execute(
             GainsTimelineQuery(
@@ -128,7 +184,7 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
                 to_date=to_date,
             )
         )
-        points = sample(timeline.points, granularity, lambda p: p.date)
+        points = sample_gains(timeline.points, granularity)
         if not include_breakdown:
             points = [
                 {"date": p.date, "metrics": p.metrics, "estimated": p.estimated}

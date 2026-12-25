@@ -1870,7 +1870,8 @@
       "REPLAYED_POSITIONS": "Alcune posizioni sono state ricostruite dalle transazioni.",
       "INFERRED_FLOWS": "Alcuni movimenti sono stati dedotti da variazioni di quantità o costo, quindi versamenti e rendimenti sono stime.",
       "ORPHAN_SELLS": "Alcune vendite non hanno un acquisto corrispondente e sono state escluse dal guadagno, quindi lo storico della posizione è incompleto.",
-      "PARTIAL_COST_BASIS": "Alcune posizioni non hanno un costo registrato, quindi il guadagno copre solo quelle che ce l'hanno."
+      "PARTIAL_COST_BASIS": "Alcune posizioni non hanno un costo registrato, quindi il guadagno copre solo quelle che ce l'hanno.",
+      "FUNDS_IN_TRANSIT": "Un trasferimento tra fondi non è ancora stato regolato. Il denaro in transito continua a contare nel valore."
     }
   },
   "export": {

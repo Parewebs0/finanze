@@ -1871,7 +1871,8 @@
       "REPLAYED_POSITIONS": "Einige Positionen wurden aus Transaktionen rekonstruiert.",
       "INFERRED_FLOWS": "Einige Bewegungen wurden aus Änderungen der Stückzahl oder der Kosten abgeleitet, daher sind Einzahlungen und Renditen Schätzwerte.",
       "ORPHAN_SELLS": "Zu einigen Verkäufen gibt es keinen passenden Kauf, sie wurden beim Gewinn nicht berücksichtigt. Der Positionsverlauf ist daher unvollständig.",
-      "PARTIAL_COST_BASIS": "Für einige Positionen sind keine Kosten erfasst, daher umfasst der Gewinn nur die Positionen mit erfassten Kosten."
+      "PARTIAL_COST_BASIS": "Für einige Positionen sind keine Kosten erfasst, daher umfasst der Gewinn nur die Positionen mit erfassten Kosten.",
+      "FUNDS_IN_TRANSIT": "Eine Übertragung zwischen Fonds ist noch nicht abgewickelt. Das unterwegs befindliche Geld zählt weiterhin zum Wert."
     }
   },
   "export": {
