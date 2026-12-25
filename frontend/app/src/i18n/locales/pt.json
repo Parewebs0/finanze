@@ -1847,7 +1847,8 @@
       "REPLAYED_POSITIONS": "Algumas posições foram reconstruídas a partir de transações.",
       "INFERRED_FLOWS": "Alguns movimentos foram deduzidos de alterações na quantidade ou no custo, pelo que as contribuições e os retornos são estimativas.",
       "ORPHAN_SELLS": "Algumas vendas não têm uma compra correspondente e foram excluídas do ganho, pelo que o histórico da posição está incompleto.",
-      "PARTIAL_COST_BASIS": "Algumas posições não têm custo registado, pelo que o ganho abrange apenas as restantes."
+      "PARTIAL_COST_BASIS": "Algumas posições não têm custo registado, pelo que o ganho abrange apenas as restantes.",
+      "FUNDS_IN_TRANSIT": "Uma transferência entre fundos ainda não foi liquidada. O dinheiro em trânsito continua a contar no valor."
     }
   },
   "export": {

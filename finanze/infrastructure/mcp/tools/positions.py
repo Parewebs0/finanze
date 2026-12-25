@@ -171,7 +171,8 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
 
         value, cost_basis, net_contributions, gain and index are as of the point date; period_return is the time-weighted return of the whole sampled period (as a fraction, net of contributions), not of its last day. gain is value minus net_contributions, and also minus opening_value when from_date is set.
         cost_basis and net_contributions are not meant to match. cost_basis is the acquisition cost of what is held now, as reported by the entity when available. net_contributions is the money put in minus the money taken out: a sale takes out its full proceeds, so realized gains lower it, as dividends do, while fees raise it. Fund transfers (SWITCH_FROM/SWITCH_TO, TRANSFER_OUT/TRANSFER_IN) leave net_contributions unchanged once both legs settle, but cost_basis moves if the entity restates the cost of the target fund at its market value.
-        For fund transfers reconstructed from transactions (REPLAYED_POSITIONS), money in transit between both funds stays in value."""
+        Money travelling between two funds stays in value, at the amount that left. The FUNDS_IN_TRANSIT warning is present while the last point includes it. An outgoing transfer without its arriving side is assumed to be on its way for 14 days, and counts as a withdrawal after that.
+        PARTIAL_COST_BASIS means a transfer came from a fund without known purchases: its money counts as contributed when it arrived, so earlier gains are missing."""
         base_currency = await resolve_currency(ucs, currency)
         timeline = await ucs.get_gains_timeline.execute(
             GainsTimelineQuery(
