@@ -20,6 +20,7 @@ import type {
   AutoUpdateProgressInfo,
 } from "./release"
 import { Transactions } from "./transactions"
+import type { AccountAssetConfig } from "./accountExclusions"
 
 export enum EntityStatus {
   CONNECTED = "CONNECTED",
@@ -99,6 +100,7 @@ export interface Entity {
   icon_url?: string | null
   status?: EntityStatus
   features: Feature[]
+  transaction_kinds?: TransactionKind[] | null
   credentials_template?: Record<string, string>
   setup_login_type?: EntitySetupLoginType
   session_category?: EntitySessionCategory
@@ -113,6 +115,20 @@ export interface Entity {
   fetchable?: boolean
   allows_hd_wallet?: boolean | null
   accounts?: EntityAccountInfo[]
+  internal_features?: InternalFeature[]
+}
+
+export enum InternalFeature {
+  TWO_FACTOR_OLD_TXS = "TWO_FACTOR_OLD_TXS",
+}
+
+export enum FetchStage {
+  MAIN = "MAIN",
+  TWO_FACTOR_OLD_TXS = "TWO_FACTOR_OLD_TXS",
+}
+
+export enum OldTxsRequirement {
+  MAIN_DEVICE_SIGNATURE = "MAIN_DEVICE_SIGNATURE",
 }
 
 export enum EntitySessionCategory {
@@ -155,6 +171,8 @@ export enum CredentialType {
   INTERNAL_TEMP = "INTERNAL_TEMP",
 }
 
+export type TransactionKind = "ACCOUNT" | "INVESTMENT"
+
 export type Feature =
   "POSITION" | "AUTO_CONTRIBUTIONS" | "TRANSACTIONS" | "HISTORIC"
 
@@ -162,6 +180,7 @@ export interface AuthRequest {
   username: string
   password?: string
   guest?: boolean
+  remember?: boolean
 }
 
 export enum AuthResultCode {
@@ -169,6 +188,7 @@ export enum AuthResultCode {
   INVALID_CREDENTIALS = "INVALID_CREDENTIALS",
   USER_NOT_FOUND = "USER_NOT_FOUND",
   UNEXPECTED_ERROR = "UNEXPECTED_ERROR",
+  REGION_RESTRICTED = "REGION_RESTRICTED",
 }
 
 export interface ChangePasswordRequest {
@@ -222,7 +242,6 @@ export interface CloudAuthResponse {
 
 export enum BackupFileType {
   DATA = "DATA",
-  CONFIG = "CONFIG",
 }
 
 export enum BackupMode {
@@ -236,6 +255,7 @@ export enum SyncStatus {
   PENDING = "PENDING",
   CONFLICT = "CONFLICT",
   OUTDATED = "OUTDATED",
+  OUTDATED_APP = "OUTDATED_APP",
   MISSING = "MISSING",
 }
 
@@ -245,6 +265,8 @@ export interface BackupInfo {
   date: string
   type: BackupFileType
   size: number
+  schema_revision?: number | null
+  schema_hash?: string | null
 }
 
 export interface FullBackupInfo {
@@ -283,6 +305,7 @@ export interface StatusResponse {
   status: "LOCKED" | "UNLOCKED"
   lastLogged?: string | null
   pendingRegister?: boolean
+  apiSession?: boolean
   user?: User | null
   server: {
     version: string
@@ -312,11 +335,14 @@ export interface FetchRequest {
   token?: string
   avoidNewLogin?: boolean
   deep?: boolean
+  twoFactorOldTxs?: boolean
+  stage?: FetchStage
   entityAccountId?: string
 }
 
 export enum LoginConfirmationType {
   IN_APP = "IN_APP",
+  AUTHENTICATOR = "AUTHENTICATOR",
   CHALLENGE = "CHALLENGE",
 }
 
@@ -333,6 +359,7 @@ export interface LoginResponse {
   details?: {
     challengeDomain?: string
     wait?: number
+    pinLength?: number
     [key: string]: any
   }
   entityAccountId?: string
@@ -349,6 +376,11 @@ export interface FetchResponse {
     credentials?: Record<string, string>
     failedFeatures?: Feature[]
     completedFeatures?: Feature[]
+    stage?: FetchStage
+    message?: string | null
+    pinLength?: number
+    pinChannel?: PinChannel
+    oldTxsRequirement?: OldTxsRequirement
   }
 }
 
@@ -365,6 +397,7 @@ export enum ImportErrorType {
   VALIDATION_ERROR = "VALIDATION_ERROR",
   UNEXPECTED_COLUMN = "UNEXPECTED_COLUMN",
   UNEXPECTED_ERROR = "UNEXPECTED_ERROR",
+  DUPLICATED = "DUPLICATED",
 }
 
 export interface ImportError {
@@ -384,10 +417,22 @@ export interface ImportedData {
   transactions?: Transactions
 }
 
+export interface AIImportMetadata {
+  provider: string
+  model: string
+  rows: number
+  requests: number
+  pages?: number | null
+  images: boolean
+}
+
 export interface ImportResult {
   code: ImportResultCode
   data?: any
   errors?: ImportError[]
+  previewToken?: string
+  ai?: AIImportMetadata
+  detail?: string
 }
 
 export interface EntitiesResponse {
@@ -458,7 +503,16 @@ export enum ImportResultCode {
 
   // Failure
   UNSUPPORTED_FILE_FORMAT = "UNSUPPORTED_FILE_FORMAT",
+  PDF_NO_TEXT_LAYER = "PDF_NO_TEXT_LAYER",
+  NO_TABLE_FOUND = "NO_TABLE_FOUND",
   INVALID_TEMPLATE = "INVALID_TEMPLATE",
+  PREVIEW_EXPIRED = "PREVIEW_EXPIRED",
+
+  // AI extraction
+  AI_UNAVAILABLE = "AI_UNAVAILABLE",
+  AI_VISION_UNSUPPORTED = "AI_VISION_UNSUPPORTED",
+  AI_EXTRACTION_EMPTY = "AI_EXTRACTION_EMPTY",
+  AI_FILE_TOO_LARGE = "AI_FILE_TOO_LARGE",
 
   // Import not configured
   DISABLED = "DISABLED",
@@ -495,6 +549,7 @@ export interface Settings {
     }
   }
   assets: {
+    accounts?: AccountAssetConfig
     crypto: {
       stablecoins: string[]
       hideUnknownTokens: boolean
@@ -658,6 +713,7 @@ declare global {
       changeThemeMode: (mode: ThemeMode) => void
       showAbout: () => void
       getAboutInfo: () => Promise<AboutAppInfo>
+      getLocaleCountryCode?: () => Promise<string>
       requestExternalLogin: (
         id: string,
         request?: any,
@@ -669,6 +725,11 @@ declare global {
       restartBackend: () => Promise<BackendActionResult>
       getBackendStatus: () => Promise<BackendStatus>
       selectDirectory: (initialPath?: string) => Promise<string | null>
+      selectFile?: (options?: {
+        title?: string
+        extensions?: string[]
+      }) => Promise<string | null>
+      showItemInFolder?: (path: string) => Promise<void>
       onBackendStatusChange: (
         callback: (status: BackendStatus) => void,
       ) => () => void
@@ -738,6 +799,10 @@ declare global {
       onExternalCompleteUrl: (
         callback: (payload: { url: string }) => void,
       ) => () => void
+
+      onIntegrationCompleteUrl: (
+        callback: (payload: { url: string }) => void,
+      ) => () => void
     }
   }
 }
@@ -761,11 +826,13 @@ export enum ExternalIntegrationType {
   DATA_SOURCE = "DATA_SOURCE",
   ENTITY_PROVIDER = "ENTITY_PROVIDER",
   CRYPTO_MARKET_PROVIDER = "CRYPTO_MARKET_PROVIDER",
+  AI_PROVIDER = "AI_PROVIDER",
 }
 
 export enum ExternalIntegrationStatus {
   ON = "ON",
   OFF = "OFF",
+  EXPIRED = "EXPIRED",
 }
 
 export interface ExternalIntegration {
@@ -775,10 +842,50 @@ export interface ExternalIntegration {
   type: ExternalIntegrationType
   available: boolean
   payload_schema?: Record<string, string> | null
+  optional_fields?: string[] | null
+  family?: ExternalIntegrationFamily | null
+  platforms?: IntegrationPlatform[] | null
 }
+
+export interface ExternalIntegrationFamily {
+  id: string
+  name: string
+}
+
+export type IntegrationPlatform = "DESKTOP" | "SELF_HOSTED" | "MOBILE"
 
 export interface ExternalIntegrations {
   integrations: ExternalIntegration[]
+}
+
+export interface ExternalIntegrationDeviceAuthorization {
+  flow_id: string
+  user_code: string
+  verification_uri: string
+  expires_in: number
+  interval: number
+}
+
+export interface ExternalIntegrationConnectionResult {
+  link?: string | null
+  device?: ExternalIntegrationDeviceAuthorization | null
+}
+
+export enum ExternalIntegrationConnectionStatus {
+  PENDING = "PENDING",
+  CONNECTED = "CONNECTED",
+}
+
+export interface ExternalIntegrationConnectionPoll {
+  status: ExternalIntegrationConnectionStatus
+  interval?: number | null
+}
+
+export interface CompleteIntegrationOAuthRequest {
+  state: string
+  code?: string | null
+  error?: string | null
+  client_id?: string | null
 }
 
 export enum ExternalEntityStatus {
@@ -803,6 +910,7 @@ export interface ProviderExternalEntityDetails {
   bic: string
   type: EntityType
   icon?: string | null
+  psu_types?: string[] | null
 }
 
 export interface ExternalEntityCandidates {
@@ -812,6 +920,11 @@ export interface ExternalEntityCandidates {
 export enum ExternalEntitySetupResponseCode {
   ALREADY_LINKED = "ALREADY_LINKED",
   CONTINUE_WITH_LINK = "CONTINUE_WITH_LINK",
+}
+
+export enum ExternalEntityPsuType {
+  PERSONAL = "personal",
+  BUSINESS = "business",
 }
 
 export interface ExternalEntityConnectionResult {
@@ -828,6 +941,7 @@ export interface ConnectExternalEntityRequest {
   provider?: string | null
   relink?: boolean
   completion_url?: string | null
+  psu_type?: ExternalEntityPsuType | null
 }
 
 export interface GoogleIntegrationCredentials {
@@ -896,6 +1010,7 @@ export interface PeriodicFlow {
   } | null
   next_date?: string
   max_amount?: number
+  label_id?: string | null
 }
 
 export interface PendingFlow {
@@ -923,6 +1038,7 @@ export interface CreatePeriodicFlowRequest {
   currency: string
   icon?: string
   max_amount?: number
+  label_id?: string | null
 }
 
 export interface UpdatePeriodicFlowRequest {
@@ -938,6 +1054,7 @@ export interface UpdatePeriodicFlowRequest {
   currency: string
   icon?: string
   max_amount?: number
+  label_id?: string | null
 }
 
 export interface CreatePendingFlowRequest {
@@ -1376,6 +1493,21 @@ export interface TemplateFeatureDefinition {
   template_type: TemplateType | null
 }
 
+export interface SuggestedTemplateField {
+  field: string
+  name: string
+}
+
+export interface TemplateFieldsSuggestion {
+  headers: string[]
+  fields: SuggestedTemplateField[]
+  number_format?: NumberFormat | null
+  date_format?: string | null
+  detected_currency?: string | null
+  missing_required_fields?: string[]
+  matching_templates?: string[]
+}
+
 export enum NumberFormat {
   EUROPEAN = "EUROPEAN",
   ENGLISH = "ENGLISH",
@@ -1385,6 +1517,8 @@ export enum FileFormat {
   CSV = "CSV",
   TSV = "TSV",
   XLSX = "XLSX",
+  HTML = "HTML",
+  PDF = "PDF",
 }
 
 export interface TemplateConfigPayload {
@@ -1399,7 +1533,15 @@ export interface FileExportRequest {
   data?: ProductType[] | null
   datetime_format?: string | null
   date_format?: string | null
+  from_date?: string | null
+  to_date?: string | null
   template?: TemplateConfigPayload | null
+}
+
+export interface EphemeralTemplateFieldPayload {
+  field: string
+  name?: string | null
+  default?: any
 }
 
 export interface FileImportRequest {
@@ -1408,9 +1550,13 @@ export interface FileImportRequest {
   product: ProductType
   datetime_format?: string | null
   date_format?: string | null
-  templateId: string
+  templateId?: string | null
+  templateFields?: EphemeralTemplateFieldPayload[] | null
   templateParams?: Record<string, string> | null
   preview?: boolean
+  useAi?: boolean
+  aiInstructions?: string | null
+  previewToken?: string | null
 }
 
 // Money Events

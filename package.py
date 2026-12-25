@@ -6,17 +6,24 @@ import subprocess
 import sys
 from pathlib import Path
 
+from package_llama import LlamaPackagingError, fetch_llama_server
+
 logger = logging.getLogger("packager")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 cwd = Path.cwd()
 dist_directory = cwd / "dist"
 backend_dir = cwd / "backend" / "dist"
+llama_lock_file = cwd / "resources" / "llama-server.lock.json"
+llama_cache_dir = cwd / "build" / "llama"
 
 
-def move_to_dist(file: Path):
+def move_to_dist(file: Path, overwrite: bool = False):
     dist_directory.mkdir(exist_ok=True)
-    shutil.move(src=file, dst=dist_directory)
+    if overwrite:
+        file.replace(dist_directory / file.name)
+    else:
+        shutil.move(src=file, dst=dist_directory)
 
 
 # --- Argument Parsing ---
@@ -25,9 +32,9 @@ parser = argparse.ArgumentParser(
 )
 parser.add_argument(
     "--target",
-    choices=["backend", "frontend", "full"],
+    choices=["backend", "frontend", "full", "llama"],
     default="full",
-    help='Specify what to package: "backend", "frontend", or "full" (default: "full")',
+    help='Specify what to package: "backend", "frontend", "full" (default) or "llama" (only the bundled llama.cpp server)',
 )
 parser.add_argument(
     "--os",
@@ -39,7 +46,7 @@ parser.add_argument(
     "--arch",
     choices=["x64", "arm64"],
     default=None,
-    help='Specify target architecture: "x64" or "arm64" (default: None, only applies to macOS)',
+    help='Specify target architecture: "x64" or "arm64" (default: None, applies to macOS app and llama.cpp server)',
 )
 parser.add_argument(
     "--no-sign",
@@ -47,19 +54,46 @@ parser.add_argument(
     default=False,
     help="Disable code signing to speed up packaging (dev only)",
 )
+parser.add_argument(
+    "--noconfirm",
+    action="store_true",
+    help="Replace existing build output without confirmation",
+)
+parser.add_argument(
+    "--no-publish",
+    action="store_true",
+    help="Do not publish Electron packages from the build command",
+)
 args = parser.parse_args()
 
 # --- Backend Packaging ---
 if args.target in ["backend", "full"]:
     logger.info("Starting backend packaging...")
+    noconfirm = " --noconfirm" if args.noconfirm else ""
     package_server = subprocess.call(
-        f"pyinstaller --clean --distpath {backend_dir} finanze.spec", shell=True
+        f"pyinstaller --clean{noconfirm} --distpath {backend_dir} finanze.spec",
+        shell=True,
     )
     if package_server != 0:
         logger.error("Backend packaging failed")
         sys.exit(1)
 
     logger.info("Backend packaging successful.")
+
+# --- llama.cpp Server ---
+if args.target in ["backend", "full", "llama"]:
+    logger.info("Fetching llama.cpp server...")
+    try:
+        fetch_llama_server(
+            lock_path=llama_lock_file,
+            output=backend_dir / "llama",
+            cache_dir=llama_cache_dir,
+            os_name=args.os,
+            arch=args.arch,
+        )
+    except LlamaPackagingError as e:
+        logger.error(f"llama.cpp server packaging failed: {e}")
+        sys.exit(1)
 
 # --- Frontend Packaging ---
 if args.target in ["frontend", "full"]:
@@ -97,6 +131,9 @@ if args.target in ["frontend", "full"]:
                 eb_cmd += f" --{args.arch}"
         eb_cmd += " --config.mac.identity=null --config.mac.notarize=false"
         pnpm_dist_cmd = eb_cmd
+
+    if args.no_publish:
+        pnpm_dist_cmd += " --publish never"
 
     logger.info(f"Running: {pnpm_dist_cmd}")
     if "VITE_SUPABASE_URL" in env:
@@ -136,9 +173,9 @@ if args.target in ["frontend", "full"]:
                 renamed_path = path.parent / "latest-mac.yml"
                 path.rename(renamed_path)
                 logger.info(f"Renamed {name} to latest-mac.yml")
-                move_to_dist(renamed_path)
+                move_to_dist(renamed_path, overwrite=args.noconfirm)
             else:
-                move_to_dist(path)
+                move_to_dist(path, overwrite=args.noconfirm)
 
     logger.info("Frontend release files moved.")
 

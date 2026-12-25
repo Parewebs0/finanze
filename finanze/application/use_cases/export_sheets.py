@@ -29,6 +29,7 @@ from domain.global_position import PositionQueryRequest, ProductType
 from domain.historic import HistoricQueryRequest
 from domain.settings import (
     ExportSheetConfig,
+    SettingsSection,
     SheetsGlobalConfig,
 )
 from domain.template import ProcessorDataFilter
@@ -37,7 +38,9 @@ from domain.use_cases.export_sheets import ExportSheets
 
 def _format_datetime(value, params: TemplatedDataProcessorParams):
     datetime_format = params.datetime_format
-    value = value.replace(tzinfo=UTC).astimezone(tzlocal())
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    value = value.astimezone(tzlocal())
     if not datetime_format:
         return value.isoformat()
     return value.strftime(datetime_format)
@@ -113,7 +116,7 @@ class ExportSheetsImpl(ExportSheets):
         self._lock = Lock()
 
     async def execute(self):
-        config = await self._config_port.load()
+        config = await self._config_port.load_sections({SettingsSection.EXPORT})
         sheets_export_config = config.export.sheets
 
         sheet_credentials = await self._external_integration_port.get_payload(

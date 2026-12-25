@@ -1,3 +1,9 @@
+<div align="center">
+
+**English** · [Deutsch](readme/README.de.md) · [Português](readme/README.pt.md) · [Español](readme/README.es.md) · [Italiano](readme/README.it.md) · [Français](readme/README.fr.md)
+
+</div>
+
 <p align="center">
   <a href="https://github.com/finanze/finanze/releases/latest"><img src="https://img.shields.io/github/v/release/finanze/finanze?style=for-the-badge&color=blue&label=Latest%20Release" alt="Latest release of Finanze"></a>
 </p>
@@ -42,11 +48,12 @@ It connects to real financial entities via public ways and open banking (PSD2), 
 <p align="middle">
   <img src="resources/dashboard.png" alt="Finanze net worth dashboard aggregating banks, investments and crypto" width="49%" />
   <img src="resources/m-stocks.png" alt="Finanze mobile stocks and ETFs portfolio view" width="19%" /> 
-  <img src="resources/entitiespage.png" alt="Finanze connected financial entities and open banking accounts" width="49%" /> 
-  <img src="resources/earningsexpenses.png" alt="Finanze earnings and expenses tracking with contribution forecasting" width="49%" /> 
+  <img src="resources/integrations.png" alt="Finanze connected financial entities and open banking accounts" width="49%" /> 
+  <img src="resources/budget.png" alt="Finanze earnings and expenses tracking with contribution forecasting" width="49%" /> 
   <img src="resources/realestate.png" alt="Finanze real estate investment tracking with KPIs and metrics" width="49%" />
   <img src="resources/savingscalculator.png" alt="Finanze savings and retirement calculator with multiple scenarios" width="49%" /> 
   <img src="resources/crypto.png" alt="Finanze crypto portfolio tracking across wallets and exchanges" width="49%" /> 
+  <img src="resources/activity.png" alt="Finanze crypto portfolio tracking across wallets and exchanges" width="49%" /> 
 </p>
 
 ## Table of Contents
@@ -65,33 +72,60 @@ It connects to real financial entities via public ways and open banking (PSD2), 
     - 🏠 Real estate investments with a variety of metrics and KPIs
     - 🪙 Commodities with market value tracking
 - 💵 Earnings and expenses tracking with periodic asset contributions to forecast future positions
+- 📊 Cashflow budgets for needs, wants, and investments, with remaining income and per-label spending breakdowns
+- 🤖 AI-assisted transaction labeling with custom rules and model suggestions from cloud, self-hosted, or on-device AI providers
+- 🧠 AI file import that extracts positions and transactions from statements, PDFs and images
 - 💱 Multicurrency support with automatic exchange rate fetching
 - 🔐 Local encrypted database for secure data storage
-- 📤 Dynamic and customizable data export to Google Sheets
-- 📥 Manual data importing
+- 🤖 MCP server for AI clients
+- 📤 Dynamic and customizable data export to Google Sheets, CSV, TSV and Excel
+- 📥 File importing from CSV, TSV, Excel, HTML and PDF with automatic column detection, plus Google Sheets
 - ⚙️ Highly configurable with templating for exports and imports
 - 📊 Complex savings & retirement calculator with multiple scenarios and variables
 
+### Cashflow Budgeting
+
+Set monthly targets for needs, wants, and investment contributions, then compare them with actual cashflow. See available or exceeded amounts, track the remaining income over time, and drill into spending by label.
+
+### Transaction Labels, Rules, and AI
+
+Create labels and reusable rules to categorize transactions. Rules can match transaction text, type, amount, currency, dates, entities, or IBANs. Preview matches before applying rules, including to existing transactions. AI providers can suggest labels, and decision-capable models can return confidence scores when supported.
+
+### AI Providers
+
+AI powers transaction labeling and file importing. Connect OpenAI (API key), ChatGPT (Plus or Pro plan), OpenRouter, GitHub Copilot, Anthropic Claude through Claude Code, a custom OpenAI-compatible endpoint, or local models under **Entities > Providers > AI providers**. GitHub Copilot and Claude Code are available in desktop and self-hosted distributions.
+
+### Local and Self-Hosted Models
+
+- **Local models:** Run GGUF models with the built-in llama.cpp engine on desktop. Download recommended or Hugging Face models, import a GGUF file, or connect your own llama.cpp server in router mode. Models with a vision projector (`mmproj`) can read images and scanned PDFs.
+- **Custom AI:** Connect an OpenAI-compatible API such as Ollama, LM Studio, vLLM, or a single-model llama.cpp server with its base URL and optional API key.
+
+The built-in engine runs models on-device and is desktop-only. External endpoints must be reachable from Finanze.
+
+### MCP Server
+
+Finanze includes a Model Context Protocol (MCP) server that lets compatible AI clients access supported Finanze data and tools. In the app, open **Settings > MCP** to enable it, choose an access mode, and copy a connection snippet for your client. Read-only access is enabled by default. Write access allows supported tools to create, edit, and delete data, connect integrations, and fetch entity data.
+
 ### Supported Assets by Financial Entity & Crypto Exchanges
 
-| Financial Entity    | Accounts        | Cards | Funds | Stock/<br>ETFs | Deposits | Portfolios | Loans/<br>Mortgages | Crypto | Bonds | Specific                  |
-| ------------------- | --------------- | ----- | ----- | -------------- | -------- | ---------- | ------------------- | ------ | ----- | ------------------------- |
-| Urbanitae           | ✅              | -     | -     | -              | -        | -          | -                   | -      | -     | Lending Investments       |
-| MyInvestor          | ✅              | ✅    | ✅    | ✅             | ✅       | ✅         | Credits             | -      | -     |                           |
-| SEGO                | ✅              | -     | -     | -              | -        | -          | -                   | -      | -     | Factoring                 |
-| Trade Republic      | ✅              | -     | ✅    | ✅             | -        | -          | -                   | ✅     | ❌    | Private Markets           |
-| Unicaja             | ✅              | ✅    | ❌    | ❌             | ❌       | -          | ✅                  | -      | -     |                           |
-| Wecity              | ✅              | -     | -     | -              | -        | -          | -                   | -      | -     | Investments               |
-| Mintos              | ✅ (Smart Cash) | -     | -     | Single ETFs    | -        | -          | -                   | ❌     | ❌    | Crowdlending              |
-| Freedom24           | ✅              | -     | -     | ✅             | -        | -          | -                   | ❌     | -     | Old structured placements |
-| Indexa Capital      | ✅              | -     | ✅️    | -              | -        | ✅️         | -                   | -      | -     |                           |
-| ING                 | ✅              | ✅    | ✅️    | ✅             | ❌       | -          | ❌                  | -      | -     |                           |
-| Grupo Cajamar       | ✅              | ✅    | ❌️    | ❌             | ❌       | -          | ✅                  | -      | -     |                           |
-| DEGIRO              | ✅              | -     | ✅️    | ✅️             | -        | -          | -                   | -      | -     |                           |
-| Interactive Brokers | ✅              | -     | ❌    | ✅️ Stocks      | -        | -          | -                   | -      | ❌    |                           |
-| B100                | ✅              | ✅    | -     | -              | -        | -          | -                   | -      | -     |                           |
-| Crescenta           | -               | -     | ✅    | -              | -        | -          | -                   | -      | -     |                           |
-| Trading 212 (Beta)  | ✅              | -     | -     | ✅             | -        | -          | -                   | ❌     | -     |                           |
+| Financial Entity    | Accounts        | Cards | Funds | Stock/<br>ETFs       | Deposits | Portfolios | Loans/<br>Mortgages | Crypto | Bonds | Specific                  |
+| ------------------- | --------------- | ----- | ----- | -------------------- | -------- | ---------- | ------------------- | ------ | ----- | ------------------------- |
+| Urbanitae           | ✅              | -     | -     | -                    | -        | -          | -                   | -      | -     | Lending Investments       |
+| MyInvestor          | ✅              | ✅    | ✅    | ✅                   | ✅       | ✅         | Credits             | -      | -     |                           |
+| SEGO                | ✅              | -     | -     | -                    | -        | -          | -                   | -      | -     | Factoring                 |
+| Trade Republic      | ✅              | -     | ✅    | ✅                   | -        | -          | -                   | ✅     | ❌    | Private Markets           |
+| Unicaja             | ✅              | ✅    | ❌    | ❌                   | ❌       | -          | ✅                  | -      | -     |                           |
+| Wecity              | ✅              | -     | -     | -                    | -        | -          | -                   | -      | -     | Investments               |
+| Mintos              | ✅ (Smart Cash) | -     | -     | Single ETFs & Stocks | -        | -          | -                   | ❌     | ❌    | Crowdlending              |
+| Freedom24           | ✅              | -     | -     | ✅                   | -        | -          | -                   | ❌     | -     | Old structured placements |
+| Indexa Capital      | ✅              | -     | ✅️    | -                    | -        | ✅️         | -                   | -      | -     |                           |
+| ING                 | ✅              | ✅    | ✅️    | ✅                   | ❌       | -          | ❌                  | -      | -     |                           |
+| Grupo Cajamar       | ✅              | ✅    | ❌️    | ❌                   | ❌       | -          | ✅                  | -      | -     |                           |
+| DEGIRO              | ✅              | -     | ✅️    | ✅️                   | -        | -          | -                   | -      | -     |                           |
+| Interactive Brokers | ✅              | -     | ❌    | ✅️ Stocks            | -        | -          | -                   | -      | ❌    |                           |
+| B100                | ✅              | ✅    | -     | -                    | -        | -          | -                   | -      | -     |                           |
+| Crescenta           | -               | -     | ✅    | -                    | -        | -          | -                   | -      | -     |                           |
+| Trading 212 (Beta)  | ✅              | -     | -     | ✅                   | -        | -          | -                   | ❌     | -     |                           |
 
 | Crypto Exchange | Crypto            | Specific |
 | --------------- | ----------------- | -------- |
@@ -127,7 +161,7 @@ Not all entities support the same features, in general we can group data in the 
 | Trade Republic      | ✅              | ✅                        | ✅                             | -                      |
 | Unicaja             | ✅              | ✅                        | ❌                             | -                      |
 | Wecity              | ✅              | -                         | ✅                             | ✅                     |
-| Mintos              | ✅              | -                         | Single ETFs                    | ❌                     |
+| Mintos              | ✅              | -                         | Single ETFs & Stocks           | ❌                     |
 | Freedom24           | ✅              | -                         | ✅                             | ❌                     |
 | Indexa Capital      | ✅              | -                         | ✅                             | -                      |
 | ING                 | ✅              | ✅                        | ✅                             | -                      |
@@ -136,7 +170,7 @@ Not all entities support the same features, in general we can group data in the 
 | Interactive Brokers | ✅              | ❌                        | ✅⚠️                           | -                      |
 | B100                | ✅              | ❌                        | ✅ (interest)                  | -                      |
 | Crescenta           | ✅              | -                         | ✅                             | -                      |
-| Trading 212 (Beta)  | ✅              | ❌                         | ✅                             | -                      |
+| Trading 212 (Beta)  | ✅              | ❌                        | ✅                             | -                      |
 
 | Crypto Exchange | Global Position | Periodic<br>Contributions | Transactions<br>(inv. related) | Investment<br>Historic |
 | --------------- | --------------- | ------------------------- | ------------------------------ | ---------------------- |
@@ -196,23 +230,26 @@ Manual commodity input is feature that allows to track market value for them. Cu
 - **Platinum**
 - **Palladium**
 
+<a id="export-import"></a>
 ### Export and Importing
 
-This project allows to create specific tables in different formats, aggregating and formatting the scraped data.
-Currently two modalities are supported:
+Positions and transactions can be imported and exported in several ways:
 
-- **Google Sheets**: supported for exporting and importing, which requires to set up a Google Service Account.
-  Also keep in mind that in this modality when importing, the spreadsheets data is considered like a fake source, so
-  each time data is
-  imported will override previous data from Google Sheets (won't affect real data or manually provided).
-- **Files**: CSV, TSV and Excel files are supported for exporting and importing, no special setup is needed for this.
+- **Files**: export to CSV, TSV and Excel. Import from CSV, TSV, Excel (XLS/XLSX), HTML tables and text-based PDFs.
+  Columns are detected automatically, or mapped manually or with a saved template, with a preview before saving.
+- **AI import**: extracts data without templates from the file formats above, plain text and images (PNG, JPEG, WebP,
+  GIF, plus HEIC on mobile), including scanned PDFs. Supports extra instructions and fallback providers. Images and
+  scanned PDFs require a vision-capable model. Results are previewed before saving.
+- **Google Sheets**: export and import by connecting a Google account under **Entities > Providers**. Imported
+  spreadsheet data is its own source, so each import replaces previous Google Sheets data without affecting real or
+  manual data.
 
 #### Templating
 
 Exporting and importing is highly customizable using templates, which allows to define the structure of the tables,
-data formatting, filters and other features. It's required for importing.
+data formatting, filters and other features. Templates are optional for file imports and define Google Sheets imports.
 
-Check [Export & Import Configuration](#export--import-configuration) for more technical info.
+Check [Export and Importing](#export-import) for more technical info.
 
 ## Usage
 
@@ -298,14 +335,52 @@ For the frontend use `pnpm`, and `node 24`.
 
 6. TLS client for mobile (required for some entities needing TLS fingerprint impersonation):
 
-    Requires: Go, Xcode (iOS), Android NDK r28+ (Android), gomobile (
+    Requires: Go, full Xcode with iOS and simulator SDKs (iOS), JDK 21+ and Android NDK r28+ (Android), gomobile (
     `go install golang.org/x/mobile/cmd/gomobile@latest && go install golang.org/x/mobile/cmd/gobind@latest`).
 
     ```sh
     cd frontend/app           # If not already
     go mod tidy -C native/tlsclient
     pnpm native:setup         # Builds iOS xcframework + Android AAR and copies to native projects
+    # Or build only the platform you need:
+    pnpm native:setup:ios
+    pnpm native:setup:android
     ```
+
+    <details>
+    <summary>Android and iOS toolchain setup</summary>
+
+    **Android setup:** Install **NDK (Side by side)** in Android Studio > SDK Manager > SDK Tools.
+    The native build automatically selects the newest complete NDK installation under the SDK's `ndk/` directory,
+    using `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, or the default SDK location
+    (`~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux).
+    Set `ANDROID_NDK_HOME` (or `ANDROID_NDK_ROOT`) to override detection; an invalid override fails instead of falling back.
+    Set `JAVA_HOME` to a JDK, not a JRE; if unset, the native build warns and checks the Java tools on `PATH`.
+
+    ```sh
+    # macOS: select an installed JDK 21
+    export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+    # Only needed for custom SDK/NDK locations or to pin an NDK version:
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+    export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<installed-version>"
+    ```
+
+    Replace `<installed-version>` with the installed NDK folder name. Add exports you need to your shell profile
+    (for example, `~/.zshrc`) to keep them across terminals.
+
+    **iOS setup (macOS):** Command Line Tools alone are not enough. Install and open Xcode to finish its initial setup
+    and install the iOS platform components. If `xcode-select -p` points to `/Library/Developer/CommandLineTools`
+    or another Xcode installation, override the developer directory for the setup command:
+
+    ```sh
+    DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" pnpm native:setup:ios
+    ```
+
+    Adjust the path if Xcode is installed elsewhere. To select it for all future commands instead:
+    `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
+    The native build checks both iOS SDKs before building and reports how to set `DEVELOPER_DIR` if unavailable.
+
+    </details>
 
 #### Other
 
@@ -354,12 +429,14 @@ If you are interested in using Finanze in a proprietary environment or need a co
 - Powered by [CoinMarketCap](https://coinmarketcap.com/).
 - Powered by [CryptoCompare](https://www.cryptocompare.com/).
 - [Pyodide](https://github.com/pyodide/pyodide) is used for mobile backend compatibility.
+- Llama.cpp icon from [ggml-org/llama.brand](https://github.com/ggml-org/llama.brand), used under
+  its [brand usage policy](https://github.com/ggml-org/llama.brand/blob/master/BRAND-USAGE.md) (CC BY-NC 4.0).
 - Trade Republic client is based on project [pytr-org/pytr](https://github.com/pytr-org/pytr), although it has been
   heavily modified, this library has been vital for the entity integration.
 - Selenium reCAPTCHA resolution is based
   on [sarperavci/GoogleRecaptchaBypass](https://github.com/sarperavci/GoogleRecaptchaBypass/tree/selenium)
   project, using a slightly modified version of Selenium version. In an attempt of using Playwright I made an adaptation
-  for it [here](finanze/infrastructure/scrapers/mintos/recaptcha_solver_playwright.py), it works, but has some troubles
+  for it [here](finanze/infrastructure/client/entity/financial/mintos/recaptcha_solver_playwright.py), it works, but has some troubles
   with headless mode.
 
 ---

@@ -1,3 +1,87 @@
+## [0.12.0] - 2026-11-28
+
+### 🚀 Features
+
+- Add Github Copilot, Claude & ChatGPT sign in support and labelling model prioritization (#230)
+- Add "Fit Y axis" option to net worth timeline chart (#234)
+- Add account exclusion per IBAN in settings
+- Allow multiple conditions in labeling rules
+- View evolution chart per individual fund/stock (#236)
+- *(import)* Add more supported formats, improve UI & AI import support (with AI vision) (#237)
+- *(i18n)* Add German (de-DE) language support (#239)
+- Optionally update manual account balance when adding TXs (#240)
+- Improve remote backup version tracking and sync rollback (#241)
+- Add Portuguese and French support (#243)
+
+### 🐛 Bug Fixes
+
+- Migrate Polymarket client to Data API v2 (#231)
+- Sqlite worker access conflict
+- Properly secure session & remember session (#238)
+- Update MyInvestor position fetch (#244)
+- Exchange rate load error in mobile (#245)
+- Http python bridge in nullish values (#247)
+- Proper version calculation (#248)
+
+### 📚 Documentation
+
+- Improve some setup instructions
+
+### ⚙️ Miscellaneous Tasks
+
+- Retry some failed jobs in CI/CD
+- Update dependencies (#250)
+## [0.11.0] - 2026-10-31
+
+### 🚀 Features
+
+- Add region restriction (#201)
+- Cash transactions support, analytics, labeling and more (#200)
+- Config in database (#205)
+- Add MCP server (#206)
+- Add mintos stock support
+- Add F24 dividends
+- Bottom mobile navigation bar customization
+- Add external and local AI model support (#208)
+- Move all integrations into one single section (#209)
+- Add MCP tool categories (#210)
+- Add Google Sheet setup support from web (#211)
+- Add MyInvestor dividend support (#212)
+- Update dependencies (#213)
+- Add Enable Banking business account support (#215)
+- Update Dockerfile
+- Add TX search by ISIN
+- Improve settings UI selectors
+- Add Trade Republic Authenticator support
+
+### 🐛 Bug Fixes
+
+- Take Urbanitae rent project term from the opening line (#199)
+- Repeated refresh in login (#203)
+- Improve database decryption in mobile
+- UI animation improvements & better MyInvestor support for old TXs (#214)
+- Gains calculation after split (#216)
+- Better base UX in empty pages
+- Properly remove external entity on disconnect (#224)
+- Calculation of budget (#225)
+
+### 📚 Documentation
+
+- Update README images
+## [0.10.1] - 2026-09-28
+
+### 🚀 Features
+
+- Optional draft mode when editing position
+- Improve number style
+- Optimize MyInvestor TX fetch (#192)
+- Add split TX support (#195)
+
+### 🐛 Bug Fixes
+
+- Unicaja login window not properly working
+- Backup upload sync failing to write (#193)
+- Dedup TR positions (#194)
 ## [0.10.0] - 2026-09-14
 
 ### 🚀 Features

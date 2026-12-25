@@ -15,9 +15,12 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginHandle;
 
 import me.finanze.plugins.BackupProcessorPlugin;
+import me.finanze.plugins.DeviceCountryPlugin;
 import me.finanze.plugins.FileTransferPlugin;
 import me.finanze.plugins.ImageProcessorPlugin;
+import me.finanze.plugins.LoopbackCallbackPlugin;
 import me.finanze.plugins.NativeCookiesPlugin;
+import me.finanze.plugins.PdfRendererPlugin;
 import me.finanze.plugins.SmsOtpPlugin;
 
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
@@ -25,9 +28,12 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BackupProcessorPlugin.class);
+        registerPlugin(DeviceCountryPlugin.class);
         registerPlugin(FileTransferPlugin.class);
         registerPlugin(ImageProcessorPlugin.class);
+        registerPlugin(LoopbackCallbackPlugin.class);
         registerPlugin(NativeCookiesPlugin.class);
+        registerPlugin(PdfRendererPlugin.class);
         registerPlugin(SmsOtpPlugin.class);
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

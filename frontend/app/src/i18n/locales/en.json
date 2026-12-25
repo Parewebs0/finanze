@@ -1,6 +1,7 @@
 {
   "common": {
     "back": "Back",
+    "backTo": "Back to {page}",
     "backToTop": "Back to top",
     "submit": "Submit",
     "loading": "Loading...",
@@ -205,15 +206,20 @@
     "averageBuyPrice": "Avg. buy price",
     "perSharePrice": "per share",
     "isin": "ISIN",
+    "ticker": "Ticker",
     "portfolio": "Portfolio",
     "ofInvestmentType": "of {type}",
     "noPositionsFound": "No {type} positions found for selected entities",
     "noPositionsAvailable": "No {type} available",
+    "noInvestmentsRegistered": "No investments registered",
     "numberOfAssets": "Number of Assets",
     "asset": "asset",
     "assets": "assets",
     "entry": "entry",
     "byAsset": "Per asset",
+    "viewEvolution": "View evolution",
+    "showAllFunds": "Show all funds",
+    "showAllStocks": "Show all stocks",
     "byType": "Per type",
     "sortBy": "",
     "sortAmount": "Amount",
@@ -470,6 +476,7 @@
     "errorDetailsTitle": "Technical details",
     "syncPasswordHint": "Use the same encryption key across devices if sync is enabled",
     "enableBiometric": "Enable {type}",
+    "rememberSession": "Remember me",
     "biometricFaceId": "Face ID",
     "biometricFingerprint": "Fingerprint",
     "biometricAuth": "Biometric",
@@ -482,6 +489,7 @@
     "invalidPasswordFormat": "Encryption key must be at least 8 characters",
     "inAppConfirmationTitle": "Confirm login in",
     "inAppConfirmationMessage": "Open the financial institution app on your phone and confirm the login request.",
+    "inAppOldTxsConfirmationMessage": "Open the financial institution app on your phone and confirm the request to access older transactions.",
     "challengeTitle": "Security verification for",
     "challengeMessage": "Please complete the security verification to continue.",
     "cloudRestore": {
@@ -504,15 +512,25 @@
       "tooManyRequests": "Too many attempts. Wait a moment and try again.",
       "guestCreationFailed": "Failed to prepare account. Please try again.",
       "loginAfterRestoreFailed": "Data restored but login failed. Please try logging in manually.",
+      "unsupportedBackupVersion": "This backup was created with Finanze v{version}. Please update the app to restore it.",
+      "unsupportedBackupVersionGeneric": "This backup was created with a newer version of Finanze. Please update the app to restore it.",
       "backToSignup": "Back to sign up"
+    },
+    "regionRestricted": {
+      "title": "Not available in your country",
+      "description": "Finanze cannot be used in your current country or region. We are sorry for the inconvenience."
     }
   },
   "pinpad": {
     "enterCode": "Enter {length}-digit code for",
+    "authenticatorHint": "Enter the code from your authenticator app.",
     "codeDelayTip": "Info: Sometimes the 2FA code can take a bit to arrive",
+    "twoFactorOldTxsHint": "Main data is already fetched. Enter the extra code to also fetch older account transactions.",
+    "twoFactorOldTxsHintDestination": "Main data is already fetched. Enter the extra code sent to {destination} to also fetch older account transactions.",
     "cancelConfirmationTitle": "Cancel verification?",
     "cancelLoginDescription": "Do you want to leave the login process?",
     "cancelFetchDescription": "Do you want to leave the fetch process?",
+    "cancelOldTxsDescription": "Main data is already saved. Do you want to skip older account transactions?",
     "pendingRequests": "Other entities need a code",
     "switchToEntity": "{entity}",
     "otpInputLabel": "Verification code"
@@ -521,6 +539,13 @@
     "INVALID_CODE": "Invalid code provided",
     "INVALID_CREDENTIALS": "Invalid credentials for {entity}",
     "INVALID_PRIVATE_KEY": "The provided private key for {integration} is invalid.",
+    "INVALID_URL": "The URL for {integration} is not valid.",
+    "UNREACHABLE": "Could not reach {integration}. Check that the server is running and the URL is correct.",
+    "NOT_A_MODEL_ROUTER": "This server serves a single model. Connect it as Custom AI, or start llama-server without -m to manage models from Finanze.",
+    "MISSING_SERVER_URL": "Enter the server URL for {integration}.",
+    "AUTHORIZATION_DENIED": "Access to {integration} was denied or the required permissions were not granted.",
+    "AUTHORIZATION_EXPIRED": "The {integration} authorization expired or is no longer valid. Please try again.",
+    "AUTHORIZATION_RETRY_REQUIRED": "{integration} did not accept the sign-in. Please try again.",
     "NO_CREDENTIALS_AVAILABLE": "No credentials available for {entity}",
     "UNEXPECTED_ERROR": "An unexpected error occurred with {entity}",
     "UNAUTHORIZED": "Invalid or expired credentials for {entity}",
@@ -535,10 +560,25 @@
     "LINK_EXPIRED": "The connection link expired. Relink the entity to continue.",
     "PARTIALLY_COMPLETED": "Not all sources were successfully loaded for {entity}.",
     "PARTIALLY_COMPLETED_FEATURES": "Some features could not be loaded for {entity}: {features}.",
+    "OLD_TXS_MAIN_DEVICE_SIGNATURE_REQUIRED": "{entity} did not allow fetching movements older than 3 months. Request them first in the {entity} app on your main device, approve the signature there and fetch again.",
     "COOLDOWN_WITH_WAIT": "Please wait {time} before trying again with {entity}.",
     "DISABLED": "Data import disabled in settings.",
-    "UNSUPPORTED_FILE_FORMAT": "The selected file type is not supported. Upload a CSV, TSV, or XLSX file.",
-    "INVALID_TEMPLATE": "The selected template is not valid for this import. Please choose another one."
+    "UNSUPPORTED_FILE_FORMAT": "The selected file type is not supported. Upload a CSV, TSV, XLS, XLSX, HTML or PDF file.",
+    "PDF_NO_TEXT_LAYER": "This PDF contains scanned images or vector outlines without selectable text. Export the statement as CSV, Excel, or a text-based PDF.",
+    "NO_TABLE_FOUND": "No data table could be found in this file.",
+    "INVALID_TEMPLATE": "The selected template is not valid for this import. Please choose another one.",
+    "PREVIEW_EXPIRED": "This preview expired. Run the import again.",
+    "AI_UNAVAILABLE": "No AI model could process the file. Check your AI models in Integrations and try again.",
+    "AI_VISION_UNSUPPORTED": "None of your AI models can read images or scanned documents. Add a model with image support in Integrations.",
+    "AI_EXTRACTION_EMPTY": "AI didn't find any rows to import in this file.",
+    "AI_FILE_TOO_LARGE": "The file is too large to be processed with AI.",
+    "EXECUTION_CONFLICT": "Another import is already running. Wait for it to finish.",
+    "NOT_ENTITLED": "Your account does not have access to {integration}. Check that your plan is active and that your organization allows it.",
+    "RUNTIME_FAILED": "{integration} could not be started on this device. Check your connection and try again.",
+    "RUNTIME_NOT_FOUND": "The program required by {integration} was not found on this computer. Install it or enter the full path to its executable.",
+    "RUNTIME_OUTDATED": "The program required by {integration} is too old. Update it and try again.",
+    "RUNTIME_NOT_AUTHENTICATED": "The program required by {integration} is not signed in. Sign in to it on this computer and try again.",
+    "REAUTHENTICATION_REQUIRED": "Your {integration} sign-in expired. Sign in again in Integrations."
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -561,7 +601,11 @@
     "pointChangeLater": "You can turn it on or off later in Settings"
   },
   "entities": {
+    "externalConnectError": "Could not start the bank connection. Try again.",
+    "externalConnectRedirectError": "Your Enable Banking application does not allow Finanze's address. Add {url} to its redirect URLs, or use an application that has it.",
     "title": "Integrations",
+    "tabEntities": "Entities",
+    "tabProviders": "Providers",
     "storeNotice": "This version does not support connections with financial entities. You can manage your data manually, import from files, visit {link} for more options.",
     "storeNoticeLink": "finanze.me",
     "connected": "Connected",
@@ -574,7 +618,7 @@
     "cannotConnect": "Cannot Connect",
     "requiresExternalIntegrations": "Requires integration setup",
     "setupIntegrationsMessage": "Setup required integrations to connect this entity:",
-    "goToSettings": "Go to Settings",
+    "goToProviders": "Set up providers",
     "userEntered": "User Entered",
     "importData": "Import",
     "runImport": "Import data",
@@ -626,8 +670,12 @@
     "enableBankingNoLinkedAccountsBefore": "You may not have linked this bank yet in the",
     "enableBankingNoLinkedAccountsLinkLabel": "Enable Banking dashboard",
     "enableBankingNoLinkedAccountsAfter": ". Link it there first, then try again.",
+    "psuTypeTitle": "Account type",
+    "psuTypePersonal": "Personal",
+    "psuTypeBusiness": "Business",
     "confirmConnection": "Complete Connection",
     "providerLinkInstructions": "Finish the process in the opened window then confirm the connection.",
+    "completingConnection": "Completing the connection, this may take a few seconds...",
     "openLink": "Open Link",
     "dismiss": "Dismiss",
     "continueLink": "Continue link",
@@ -642,13 +690,21 @@
     "POSITION": "Positions",
     "AUTO_CONTRIBUTIONS": "Auto Contributions",
     "TRANSACTIONS": "Transactions",
+    "accountTransactions": "Account TXs",
+    "investmentTransactions": "Investment TXs",
     "HISTORIC": "Historic Data",
     "selectFeatures": "Select features to fetch from",
     "selectAll": "Select all",
     "unselectAll": "Unselect all",
     "fetchSelected": "Fetch",
     "deepScrape": "Force full fetch",
-    "deepScrapeDescription": "Re-fetch previous data (could take a long time, be blocked and its not recommended)",
+    "deepScrapeDescription": "Replace fetched transaction history with the available history, applying exclusions. Older data outside the provider's available range may be lost. This may take a long time and provider limits still apply.",
+    "twoFactorOldTxs": "Include older account transactions",
+    "twoFactorOldTxsDescription": "Fetch account transactions beyond the usual 3-month limit. An extra verification code will be requested at the end.",
+    "twoFactorOldTxsEntityDescription": {
+      "e0000000-0000-0000-0000-000000000011": "Fetch account transactions beyond the usual 3-month limit. Before fetching, request movements older than 3 months in the Cajamar app on your main device and approve the signature there."
+    },
+    "twoFactorOldTxsSkipped": "Older account transactions from {entity} were skipped",
     "advancedOptions": "Advanced options",
     "availableFeatures": "Available Features",
     "supportedProducts": "Supported Products",
@@ -670,6 +726,22 @@
     "dataDisplayModeDescription": "Hide sensitive financial data by blurring amounts and percentages.",
     "dataDisplayModeNone": "Off",
     "dataDisplayModePrivate": "On",
+    "bottomNav": {
+      "title": "Bottom bar",
+      "inBar": "In the bar",
+      "inMenu": "In the More menu",
+      "slots": "{used}/{max}",
+      "fixedMenu": "More stays at the end",
+      "minimum": "At least 4 pages must stay in the bar.",
+      "maximum": "All 6 slots are taken. Move a page to the menu to free one.",
+      "moveToMenu": "Move {page} to menu",
+      "moveToBar": "Move {page} to bar",
+      "reorder": "Reorder {page}",
+      "remove": "Remove {page} shortcut",
+      "addShortcut": "Add shortcut",
+      "add": "Add {page} shortcut",
+      "reset": "Reset to default"
+    },
     "userTitle": "Account",
     "userDescription": "Manage your account.",
     "biometricCredentialsActionTitle": "Disable biometric login",
@@ -683,10 +755,21 @@
     "applicationLanguageOptions": {
       "en-US": "English",
       "es-ES": "Spanish",
-      "it-IT": "Italian"
+      "it-IT": "Italian",
+      "de-DE": "German",
+      "pt-PT": "Portuguese",
+      "fr-FR": "French"
     },
     "defaultCurrency": "Main Currency",
     "defaultCommodityWeightUnit": "Default commodity weight unit",
+    "currencyOptions": {
+      "EUR": "EUR - Euro",
+      "USD": "USD - US Dollar"
+    },
+    "currencyChangeTitle": "Change main currency?",
+    "currencyChangeMessage": "Are you sure you want to change the main currency to {currency}?",
+    "currencyChangeWarning": "All assets and data will be displayed in {currency}. New entries you add will also use {currency}.",
+    "currencyChangeConfirm": "Use {currency}",
     "editMode": "Manual edit mode",
     "editModeDescription": "Choose how you update your positions and contributions.",
     "editModeOptions": {
@@ -702,6 +785,24 @@
     "assets": {
       "title": "Assets",
       "description": "Specific asset related settings",
+      "accounts": {
+        "title": "Accounts",
+        "description": "Skip specific bank accounts when fetching",
+        "exclusionsLabel": "Excluded IBANs",
+        "exclusionsDescription": "Balances and transactions of these accounts, plus cards and portfolios linked to them, are skipped on every fetch.",
+        "dataUnchanged": "Already stored data stays until the next fetch. Use deep fetch to also clean past transactions.",
+        "rulesChanged": "Exclusions saved. They will apply on the next fetch.",
+        "emptyState": "No excluded accounts",
+        "ibanPlaceholder": "ES00 0000 0000 0000 0000 0000",
+        "ibanLabel": "IBAN",
+        "invalidIban": "Use letters and numbers only, up to 34 characters.",
+        "duplicateIban": "This IBAN is already excluded.",
+        "addIban": "Add",
+        "saveIban": "Save changes",
+        "cancelEdit": "Cancel edit",
+        "editIban": "Edit IBAN",
+        "removeIban": "Remove exclusion"
+      },
       "crypto": {
         "title": "Crypto",
         "description": "Cryptocurrency assets related settings",
@@ -761,6 +862,68 @@
       "errorReportingLabel": "Send error reports",
       "errorReportingDescription": "Share pseudonymous crash and error reports identified only by an installation ID so bugs can be fixed. Amounts, account details and personal data are never sent.",
       "installId": "Installation ID"
+    },
+    "mcp": {
+      "toolCategories": {
+        "title": "Tool categories",
+        "category": "Category",
+        "read": "Read",
+        "write": "Write",
+        "essential": "Essential",
+        "essentialLocked": "Context and entities are always available",
+        "writesPaused": "Writes are paused by global read-only mode",
+        "activeCount": "{active}/{total} active",
+        "toolCount": "{count} tools",
+        "readAccess": "Read {category}",
+        "writeAccess": "Write {category}",
+        "readTools": "Read tools in {category}",
+        "writeTools": "Write tools in {category}",
+        "restoreDefaults": "Restore defaults",
+        "names": {
+          "positions": "Positions & Net Worth",
+          "transactions": "Transactions",
+          "activity_labels": "Activity & Labels",
+          "budget": "Budget & Contributions",
+          "crypto": "Crypto",
+          "real_estate": "Real Estate",
+          "market_data": "Market Data",
+          "calculators": "Calculators",
+          "connections": "Connections & Refresh"
+        }
+      },
+      "tabTitle": "MCP",
+      "title": "MCP server",
+      "description": "Let AI assistants and MCP-compatible clients query your Finanze data through the Model Context Protocol.",
+      "enableLabel": "Enable MCP server",
+      "enableDescription": "Clients authenticated with the access token can read your positions, transactions, flows and more.",
+      "readOnlyLabel": "Read only",
+      "readOnlyDescription": "When enabled, assistants can only read your data. Turn it off to let them create, edit and delete data, connect integrations and fetch entities.",
+      "readOnlyWarning": "Read-only mode is off. Assistants can modify and delete your data. Review what they do carefully.",
+      "connectionTitle": "Connection",
+      "serverUrl": "Server URL",
+      "token": "Access token",
+      "regenerateToken": "Regenerate",
+      "regenerateConfirmTitle": "Regenerate access token?",
+      "regenerateConfirmMessage": "Clients using the current token will stop working until you update their configuration.",
+      "tokenRegenerated": "Access token regenerated",
+      "runningNote": "Finanze must be running and unlocked for clients to connect. Reconnect your clients after changing access or tool categories so they refresh the available tools.",
+      "clientsTitle": "Client setup",
+      "clientsDescription": "Copy the configuration for your client. The copied text includes your access token.",
+      "clients": {
+        "vscode": "VS Code",
+        "claudeCode": "Claude Code",
+        "cursor": "Cursor",
+        "claudeDesktop": "Claude Desktop"
+      },
+      "clientHints": {
+        "vscode": "Add it to .vscode/mcp.json in your workspace or to your user mcp.json.",
+        "claudeCode": "Run it in a terminal.",
+        "cursor": "Add it to ~/.cursor/mcp.json or .cursor/mcp.json in your project.",
+        "claudeDesktop": "Add it to claude_desktop_config.json and restart Claude Desktop. Requires Node.js."
+      },
+      "loadError": "Could not load the MCP settings",
+      "updateError": "Could not update the MCP settings",
+      "regenerateError": "Could not regenerate the access token"
     },
     "cloud": {
       "tabTitle": "Cloud",
@@ -875,7 +1038,6 @@
         "MANUAL": "You control when backups are checked and synced"
       },
       "data": "Data",
-      "config": "Config",
       "lastBackup": "Last Backup Date",
       "noBackupYet": "No backup yet",
       "pendingBackup": "Pending",
@@ -900,14 +1062,22 @@
         "PENDING": "Pending",
         "CONFLICT": "Conflict",
         "OUTDATED": "Outdated",
+        "OUTDATED_APP": "Update required",
         "MISSING": "Not backed up"
       },
       "statusSync": "Synced",
       "statusPending": "Pending",
       "statusConflict": "Conflict",
       "statusOutdated": "Outdated",
+      "statusOutdatedApp": "Update required",
       "statusMissing": "Missing",
       "statusUnknown": "Unknown",
+      "outdatedAppTitle": "Newer backup version (v{version})",
+      "outdatedAppTitleGeneric": "Newer backup version",
+      "outdatedAppDescription": "The cloud backup was created with Finanze v{version}. Update the app to sync it, or overwrite it with your local data.",
+      "outdatedAppDescriptionGeneric": "The cloud backup was created with a newer version of Finanze. Update the app to sync it, or overwrite it with your local data.",
+      "unsupportedVersionError": "Backup requires Finanze v{version} or newer.",
+      "unsupportedVersionGeneric": "Backup was created with a newer version of Finanze. Please update the app.",
       "upload": "Backup now",
       "download": "Download",
       "import": "Sync",
@@ -998,7 +1168,6 @@
       "clientIdRequired": "Client ID is required when configuring Google Sheets integration",
       "clientSecretRequired": "Client Secret is required when configuring Google Sheets integration"
     },
-    "googleSheetsWebDisabled": "Use desktop app",
     "integrationHintButton": "View instructions",
     "privateKeyField": {
       "dropHint": "Drop your private key file here",
@@ -1012,7 +1181,62 @@
     },
     "integration": {
       "GOOGLE_SHEETS": {
-        "description": "Configure your Google Sheets API to enable data import and export."
+        "name": "Google Sheets",
+        "description": "Configure your Google Sheets API to enable data import and export.",
+        "help": "How to get the credentials",
+        "hint": {
+          "title": "Set up Google Sheets access",
+          "steps": [
+            [
+              "Open the ",
+              {
+                "type": "link",
+                "label": "Google Cloud Console",
+                "url": "https://console.cloud.google.com/"
+              },
+              ", create or select a project and enable the ",
+              {
+                "type": "link",
+                "label": "Google Sheets API",
+                "url": "https://console.cloud.google.com/apis/library/sheets.googleapis.com"
+              },
+              "."
+            ],
+            [
+              "Configure the ",
+              {
+                "type": "link",
+                "label": "OAuth consent screen",
+                "url": "https://console.cloud.google.com/auth/overview"
+              },
+              " and publish it **In production** (it can stay unverified), otherwise the access expires every 7 days."
+            ],
+            [
+              "Create an ",
+              {
+                "type": "link",
+                "label": "OAuth client",
+                "url": "https://console.cloud.google.com/auth/clients"
+              },
+              " of type **Web application** (Desktop app clients are no longer supported)."
+            ],
+            [
+              "Add this URL to the **Authorized redirect URIs** ",
+              {
+                "type": "copylink",
+                "label": "https://finanze.me/oauth/v1/integration/callback/",
+                "url": "https://finanze.me/oauth/v1/integration/callback/"
+              },
+              ". This field is **so important**."
+            ],
+            [
+              "Paste the **Client ID** and **Client secret** below, press Setup and authorize access with your Google account."
+            ],
+            [
+              "*Google may warn that the app is not verified, as it is your own app you can continue through \"Advanced\".*"
+            ]
+          ]
+        }
       },
       "ETHERSCAN": {
         "description": "Configure your Etherscan API to increase data fetch rate for ETH and BSC (paid) nets (recommended only if standard fetch fails, or if using a paid API).",
@@ -1095,6 +1319,7 @@
         }
       },
       "ENABLE_BANKING": {
+        "name": "Enable Banking",
         "description": "Connect bank accounts across Europe through Enable Banking's PSD2 access.",
         "help": "How to set up Enable Banking",
         "hint": {
@@ -1175,17 +1400,322 @@
             }
           ]
         }
+      },
+      "OPENROUTER": {
+        "description": "Connect to OpenRouter to access models from multiple providers through one API. Usage is billed by OpenRouter.",
+        "help": "How to get an API key",
+        "hint": {
+          "title": "Get an OpenRouter API key",
+          "parts": [
+            {
+              "type": "text",
+              "value": "Create an account at "
+            },
+            {
+              "type": "link",
+              "label": "openrouter.ai",
+              "url": "https://openrouter.ai/settings/keys"
+            },
+            {
+              "type": "text",
+              "value": ", generate a new API key and paste it below. Usage is billed by OpenRouter."
+            }
+          ]
+        }
+      },
+      "OPENAI": {
+        "description": "Connect to OpenAI to use GPT models through the OpenAI API. Usage is billed by OpenAI.",
+        "help": "How to get an API key",
+        "hint": {
+          "title": "Get an OpenAI API key",
+          "parts": [
+            {
+              "type": "text",
+              "value": "Sign in to the OpenAI platform at "
+            },
+            {
+              "type": "link",
+              "label": "platform.openai.com",
+              "url": "https://platform.openai.com/api-keys"
+            },
+            {
+              "type": "text",
+              "value": ", create a new secret key and paste it below. Usage is billed by OpenAI."
+            }
+          ]
+        }
+      },
+      "OPENAI_COMPATIBLE": {
+        "name": "Custom AI",
+        "description": "Connect to an OpenAI-compatible API, such as Ollama, LM Studio, vLLM or llama.cpp, running locally or on a server you host.",
+        "help": "How to connect",
+        "hint": {
+          "title": "Connect an OpenAI-compatible server",
+          "parts": [
+            {
+              "type": "text",
+              "value": "Enter the base URL of the server API, for example http://localhost:11434/v1 for Ollama or http://localhost:1234/v1 for LM Studio. The API key is only needed if your server requires one."
+            }
+          ]
+        }
+      },
+      "LOCAL_MODELS": {
+        "name": "Local models",
+        "description": "Run AI models privately on this device or on your own llama.cpp server. Download supported models here.",
+        "help": "How it works",
+        "hint": {
+          "title": "Local models",
+          "parts": [
+            {
+              "type": "text",
+              "value": "Models run with "
+            },
+            {
+              "type": "link",
+              "label": "llama.cpp",
+              "url": "https://github.com/ggml-org/llama.cpp"
+            },
+            {
+              "type": "text",
+              "value": ". To use your own server, start llama-server in router mode (without -m) and enter its URL and API key. Ollama, LM Studio or a single-model llama-server go in Custom AI."
+            }
+          ]
+        }
+      },
+      "GITHUB_COPILOT": {
+        "description": "Use models included in your GitHub Copilot plan. GitHub bills usage in AI credits according to each model's token prices, and requests are processed by GitHub and the model provider. Desktop and self-hosted only."
+      },
+      "CLAUDE_AGENT": {
+        "name": "Claude Agent",
+        "description": "Use Claude through Claude Code installed and signed in on this computer. Usage counts toward your Claude plan limits, and requests are processed by Anthropic. Desktop and self-hosted only.",
+        "help": "How to set it up",
+        "hint": {
+          "title": "Set up Claude Agent",
+          "parts": [
+            {
+              "type": "text",
+              "value": "Install "
+            },
+            {
+              "type": "link",
+              "label": "Claude Code",
+              "url": "https://code.claude.com/docs/en/setup"
+            },
+            {
+              "type": "text",
+              "value": " on this computer, run claude in a terminal and sign in with your Claude account. Finanze reuses that sign-in and never asks for your credentials or an API key. Fill in the path only if Claude Code is not found automatically."
+            }
+          ]
+        }
+      },
+      "CHATGPT": {
+        "description": "Sign in with your ChatGPT account to use the models included in your ChatGPT plan. Requires ChatGPT Plus or Pro, usage counts toward your plan limits, and requests are processed by OpenAI."
       }
     },
     "disableIntegration": "Disable integration",
     "integrationEnabledSuccess": "{integration} integration enabled successfully",
+    "integrationAwaitingAuthorization": "Waiting for authorization in your browser...",
+    "integrationExpired": "Sign-in expired",
+    "integrationBeta": "Beta",
+    "aiProviderFamilies": {
+      "OPENAI": "OpenAI",
+      "ANTHROPIC": "Anthropic",
+      "OPENROUTER": "OpenRouter",
+      "GITHUB_COPILOT": "GitHub Copilot",
+      "LOCAL_MODELS": "Local Models",
+      "CUSTOM": "Custom AI"
+    },
+    "aiProviderMethods": {
+      "OPENAI": "API key",
+      "CHATGPT": "ChatGPT plan",
+      "CLAUDE_AGENT": "Claude CLI",
+      "OPENROUTER": "API key",
+      "GITHUB_COPILOT": "GitHub plan",
+      "LOCAL_MODELS": "Local runtime or server",
+      "OPENAI_COMPATIBLE": "Compatible API"
+    },
+    "aiPlatforms": {
+      "DESKTOP": "Desktop",
+      "SELF_HOSTED": "Self-hosted",
+      "MOBILE": "Mobile"
+    },
+    "aiPlatformsLabel": "Supported platforms:",
+    "aiConnectedMethods": "{count}/{total} connected",
+    "chatgpt": {
+      "continue": "Continue with ChatGPT",
+      "usingPlan": "Using your ChatGPT plan",
+      "manageUsage": "Manage usage",
+      "expired": "Your ChatGPT sign-in expired. Continue with ChatGPT to sign in again.",
+      "pasteLabel": "Didn't return to Finanze? Paste the address shown in your browser after signing in.",
+      "pastePlaceholder": "http://127.0.0.1:…/auth/callback?code=…",
+      "finish": "Finish",
+      "invalidAddress": "That address doesn't contain a sign-in response. Copy the full address from your browser."
+    },
     "integrationDisabledSuccess": "{integration} integration disabled successfully",
     "integrationRequiredMessage": "Enable the Google Sheets integration in Integrations to configure these settings.",
+    "integrationInsecureKeyWarning": "This connection is not encrypted (http), so the API key is sent in plain text. Use https or only a network you trust.",
+    "deviceAuthorization": {
+      "intro": "You will get a one-time code to sign in with your {integration} account. You can revoke access at any time from your account settings.",
+      "instructions": "Enter this code at {site} to authorize Finanze:",
+      "copyAndOpen": "Copy code and open {site}",
+      "waiting": "Waiting for authorization, code expires in {time}"
+    },
+    "localModels": {
+      "builtInMode": "Built-in engine",
+      "serverMode": "My llama.cpp server",
+      "builtInNotice": "Models run on this device with the built-in engine. It only starts when needed and stops after a while without use.",
+      "serverNotice": "Enter the URL of a llama.cpp server started in router mode (without -m). Ollama, LM Studio or a single-model llama-server go in Custom AI.",
+      "envUrlNotice": "The server environment already sets FINANZE_LLAMA_SERVER_URL = {url}{key}. Leave the fields blank to use it, values entered here override it.",
+      "envKeySuffix": " and an API key",
+      "precedence": "Priority: entered values, then environment, then built-in engine.",
+      "overridesEnvironment": "optional, overrides environment",
+      "envKeyPlaceholder": "Set by environment",
+      "using": {
+        "BUILT_IN": "Using the built-in engine",
+        "ENVIRONMENT": "Using the server from the environment ({url})",
+        "PAYLOAD": "Using {url}"
+      },
+      "unreachable": "Not available",
+      "manage": "Manage models",
+      "dialogTitle": "Local models",
+      "moreModels": "+{count} more",
+      "models": "Models",
+      "noModels": "No models yet. Download a recommended one or any GGUF model from Hugging Face.",
+      "externalHint": "Models in your server's models folder are also listed here. After adding files there, press Refresh.",
+      "import": "Import GGUF",
+      "importTitle": "Select a GGUF model file",
+      "importSuccess": "{model} imported",
+      "importHint": "Imported files are used from where they are, they are not copied. You can also drop GGUF files in the models folder and press Refresh. To read images, keep the model's mmproj file in the same folder.",
+      "openFolder": "Open folder",
+      "recommended": "Recommended",
+      "params": "{params} parameters",
+      "downloadSize": "{size} download",
+      "ram": "~{ram} RAM",
+      "ramWarning": "May not fit in this device's memory",
+      "languages": "Languages: {languages}",
+      "downloadStarted": "Downloading {model}",
+      "cancelDownload": "Cancel download",
+      "downloadFailed": "The download of {model} failed or was interrupted.",
+      "deleteTitle": "Delete model",
+      "deleteMessage": "{model} will be removed. You can download it again later.",
+      "deleteImportedMessage": "{model} will be removed from Finanze. The original file is kept.",
+      "deleted": "{model} deleted",
+      "includeVision": "Include image support (+{size})",
+      "addVision": "Add image support (+{size})",
+      "removeVision": "Remove image support",
+      "removeVisionMessage": "The image support files of {model} will be deleted. It keeps working with text and you can add them again later.",
+      "visionRemoved": "Image support removed from {model}",
+      "remove": "Remove",
+      "huggingFace": "More models from Hugging Face",
+      "huggingFaceHint": "Enter a Hugging Face repository with GGUF files, for example unsloth/Qwen3.5-4B-GGUF. Small models (under 4B parameters) work best on most devices.",
+      "repoPlaceholder": "owner/repository",
+      "find": "Find",
+      "variant": "Variant",
+      "noQuants": "No compatible GGUF files found in this repository.",
+      "invalidRepo": "Enter the repository as owner/name.",
+      "unverifiedModel": "Could not check if this model is compatible. If it fails to start, delete it and try another one.",
+      "failedHint": "It could not be started. The engine may not support it or it may need more memory than available.",
+      "failedLogHint": "Details are in llama-server.log inside the models folder.",
+      "decisions": "Decision model",
+      "states": {
+        "UNLOADED": "Ready",
+        "LOADING": "Loading",
+        "LOADED": "Loaded",
+        "SLEEPING": "Idle",
+        "DOWNLOADING": "Downloading",
+        "FAILED": "Failed to start",
+        "MISSING": "File not found",
+        "INCOMPLETE": "Incomplete download"
+      },
+      "sources": {
+        "CATALOG": "Recommended",
+        "HUGGING_FACE": "Hugging Face",
+        "IMPORTED": "Imported",
+        "SERVER": "Server"
+      },
+      "errors": {
+        "MISSING_SERVER_URL": "Enter the URL of your llama.cpp server.",
+        "INVALID_URL": "The server URL is not valid.",
+        "UNREACHABLE": "Could not reach the server. Check that it is running and the URL is correct.",
+        "UNAUTHORIZED": "The server rejected the API key.",
+        "NOT_A_MODEL_ROUTER": "This server serves a single model. Connect it as Custom AI, or start llama-server without -m to manage models from here.",
+        "SERVER_ERROR": "The server returned an error.",
+        "RUNTIME_FAILED": "The built-in engine could not be started.",
+        "MODEL_NOT_FOUND": "The model was not found.",
+        "INVALID_MODEL": "The model is not valid.",
+        "DOWNLOAD_FAILED": "The model could not be downloaded.",
+        "NOT_DELETABLE": "This model is managed by the server and cannot be deleted from here.",
+        "INSUFFICIENT_SPACE": "Not enough free disk space for this model.",
+        "IMPORT_UNSUPPORTED": "Importing files is only available with the built-in engine.",
+        "INVALID_FILE": "The file is not a valid GGUF model.",
+        "HUGGING_FACE_UNAVAILABLE": "Could not get the repository from Hugging Face.",
+        "HUGGING_FACE_REPO_NOT_FOUND": "Could not find this Hugging Face repository. It may be private or gated.",
+        "UNSUPPORTED_MODEL": "This is an encoder or embedding model, it can't label movements. Choose a chat or decision model."
+      }
+    },
+    "aiServer": {
+      "button": "Server details",
+      "title": "Server details",
+      "refresh": "Refresh",
+      "status": "Status",
+      "connected": "Connected",
+      "respondedWithError": "Responded with an error",
+      "unreachable": "Not reachable",
+      "latency": "{ms} ms",
+      "server": "Server",
+      "unknownServer": "OpenAI-compatible server",
+      "endpoint": "Endpoint",
+      "apiKey": "API key",
+      "apiKeySet": "Sent with each request",
+      "apiKeyNotSet": "Not set",
+      "models": "Models",
+      "modelCount": "{count} available",
+      "loadedCount": "{count} loaded",
+      "loaded": "Loaded",
+      "notLoaded": "Not loaded",
+      "context": "{context} context",
+      "decisions": "Decision model",
+      "noModels": "The server does not list any models.",
+      "unknownHint": "Version, loaded models and context size are shown for Ollama, LM Studio, llama.cpp and vLLM.",
+      "errors": {
+        "UNREACHABLE": "Could not connect. Check that the server is running, the URL is correct and it accepts connections from this device.",
+        "UNAUTHORIZED": "The server rejected the API key.",
+        "NOT_FOUND": "There is no model list at this URL. Check the path, it usually ends in /v1.",
+        "SERVER_ERROR": "The server returned an error when listing its models.",
+        "INVALID_RESPONSE": "The server answered, but not with an OpenAI-compatible model list."
+      }
+    },
     "integrationCategories": {
       "ENTITY_PROVIDER": "Banking providers",
       "CRYPTO_PROVIDER": "Crypto providers",
       "CRYPTO_MARKET_PROVIDER": "Crypto market data",
+      "AI_PROVIDER": "AI providers",
       "DATA_SOURCE": "Data sources"
+    },
+    "aiModels": {
+      "title": "AI models",
+      "description": "Default priority list for every AI feature, such as labeling suggestions and file imports. Each feature skips the models that can't do what it needs.",
+      "priorityNotice": "Models are tried in order. Methods unavailable on this platform or requiring sign-in are skipped, and a failure moves the task to the next entry.",
+      "privacyNotice": "Each feature only sends the data it needs to the model that runs it.",
+      "customModelNotice": "Some models can be slow and expensive. Faster and cheaper models are recommended for most tasks.",
+      "empty": "Add the models your AI features should use.",
+      "settingsLink": "Choose which AI models features use, in Settings"
+    },
+    "aiTab": {
+      "title": "AI & MCP",
+      "titleNoMcp": "AI"
+    },
+    "aiTaskProviders": {
+      "customize": "Use custom models for this feature",
+      "defaultHint": "Using your default AI models in order. The ones that can't do this task are skipped.",
+      "customHint": "Starts from your default models without the ones that can't do this task. Changes only apply here.",
+      "noDefault": "You have no default AI models yet.",
+      "editDefault": "Edit default models"
+    },
+    "aiModalities": {
+      "IMAGE": "Images",
+      "DOCUMENT": "PDF",
+      "notEligible": "Not suitable for this task"
     }
   },
   "dashboard": {
@@ -1251,7 +1781,7 @@
     "includePendingMoneyInfo": "With this option enabled, pending (expenses or earnings) will be considered in the Pending Money section when calculating the net worth.",
     "includeLoans": "Include loans & credits",
     "includeLoansInfo": "This option means loans outstanding principal and credit lines drawn amount are considered when calculating net worth. The loans associated with a real estate entry won't be considered, as they are already computed in the real estate equity (see option below).",
-    "includeCardExpenses": "Subtract card expenses",
+    "includeCardExpenses": "Subtract credit card usage",
     "includeRealEstateEquity": "Include real estate equity",
     "includeRealEstateEquityInfo": "Enabling this option means real estate equity is considered when computing the net worth. Real estate equity is defined as the real estate valuation minus the related loans outstanding principal. If you want to also consider the residences mark also the option below.",
     "includeResidences": "Include residences",
@@ -1296,6 +1826,7 @@
     "stacked": "Stacked",
     "lines": "Lines",
     "showTotal": "Total",
+    "fitYAxis": "Fit Y axis",
     "selectAll": "Select all",
     "clearAll": "Clear all",
     "ranges": {
@@ -1343,29 +1874,6 @@
       "PARTIAL_COST_BASIS": "Some positions have no recorded cost, so the gain only covers those that do."
     }
   },
-  "funds": {
-    "diversification": {
-      "title": "Diversification",
-      "tabSectorial": "Sectoral",
-      "tabRegional": "Regional",
-      "tabAssetAllocation": "Asset allocation",
-      "tabCapitalization": "Capitalization",
-      "subtitleSectorial": "Exposure by sectors",
-      "subtitleRegional": "Exposure by regions",
-      "subtitleAssetAllocation": "Asset allocation breakdown",
-      "subtitleCapitalization": "Exposure by market capitalization",
-      "summary": "{count} funds · {covered} with breakdown",
-      "footer": "Data as of {date} · Weighted by market value · {missing} funds without exposure data",
-      "loading": "Loading diversification…",
-      "emptyTitle": "No exposure data",
-      "emptyDescription": "We couldn't retrieve the breakdown for any of your funds.",
-      "fundsSelectorLabel": "Funds",
-      "fundsSelectorAll": "All eligible funds",
-      "fundsSelectorNone": "No matches",
-      "fundsSelectorSome": "{count} selected",
-      "fundsSelectorSearch": "Search funds…"
-    }
-  },
   "export": {
     "title": "Export & Import",
     "intro": "Coordinate how data flows between Finanze and your spreadsheets.",
@@ -1399,39 +1907,80 @@
     },
     "file": {
       "cardTitle": "File export",
-      "cardDescription": "Download a file with your selected data.",
+      "cardDescription": "Download a snapshot of your positions, transactions, periodic contributions, or historic investments.",
       "singleRunBadge": "File-only",
-      "formatsLabel": "Available formats:",
+      "quickPickLabel": "Quick export",
+      "quickPresets": {
+        "accountMovements": "Account movements",
+        "fundAndStockOrders": "Fund & stock orders",
+        "stockOrders": "Stock & ETF orders",
+        "fundOrders": "Fund orders",
+        "cryptoMovements": "Crypto movements"
+      },
       "exportButton": "Export...",
       "dialogTitle": "Export data to file",
       "dialogDescription": "Pick what to include in this export and choose the desired file format.",
-      "featureLabel": "Feature",
+      "featureLabel": "What to export?",
       "featurePlaceholder": "Select what you want to export",
       "productsLabel": "Products",
       "productsHint": "Select at least one product.",
-      "productsPlaceholder": "Limit export to specific products",
       "productsInfo": "This feature is not product-specific. All related data will be included.",
+      "dateRange": {
+        "label": "Date range",
+        "fromPlaceholder": "From date",
+        "toPlaceholder": "To date",
+        "presets": {
+          "allTime": "All time",
+          "last30Days": "Last 30 days",
+          "last3Months": "Last 3 months",
+          "last6Months": "Last 6 months",
+          "thisYear": "This year",
+          "lastYear": "Last year"
+        }
+      },
       "templateLabel": "Template",
       "templatePlaceholder": "Use all available columns",
-      "templateFeatureHint": "Select a feature first to view its templates.",
+      "templateFeatureHint": "Select what to export first to view its templates.",
       "templateInfo": "Templates help you narrow the exported columns.",
       "formatLabel": "Format",
-      "formatHint": "Select the file format.",
       "numberFormatLabel": "Decimal format",
       "numberFormatHint": "Choose how thousands and decimals are separated.",
       "numberFormats": {
         "ENGLISH": "1,000.00",
         "EUROPEAN": "1.000,00"
       },
-      "datetimeHint": "If left empty, ISO formats (e.g. %Y-%m-%d and %Y-%m-%dT%H:%M:%S) will be used by default.",
+      "dateFormats": {
+        "customHint": "Use %Y, %m, %d (e.g. %Y-%m-%d). Leave empty for ISO.",
+        "presets": {
+          "iso": "ISO (YYYY-MM-DD)",
+          "dmySlash": "DD/MM/YYYY",
+          "mdySlash": "MM/DD/YYYY",
+          "dmyDash": "DD-MM-YYYY",
+          "custom": "Custom"
+        }
+      },
+      "datetimeFormats": {
+        "customHint": "Use %Y, %m, %d, %H, %M, %S (e.g. %Y-%m-%dT%H:%M:%S). Leave empty for ISO.",
+        "presets": {
+          "iso": "ISO 8601",
+          "ymdSpace": "YYYY-MM-DD HH:mm:ss",
+          "dmySlash": "DD/MM/YYYY HH:mm:ss",
+          "mdySlash": "MM/DD/YYYY HH:mm:ss",
+          "dmyDash": "DD-MM-YYYY HH:mm:ss",
+          "custom": "Custom"
+        }
+      },
       "exportAction": "Export",
       "formats": {
         "CSV": "CSV",
         "TSV": "TSV",
-        "XLSX": "Excel"
+        "XLSX": "Excel",
+        "HTML": "HTML",
+        "PDF": "PDF"
       },
       "errors": {
-        "featureRequired": "Select a feature to continue."
+        "featureRequired": "Select what to export to continue.",
+        "invalidDateRange": "The start date must not be after the end date."
       },
       "toast": {
         "success": "Export started. Your download should begin shortly.",
@@ -1440,38 +1989,86 @@
     },
     "fileImport": {
       "cardTitle": "File import",
-      "cardDescription": "Upload a CSV, TSV, or Excel file mapped with one of your templates.",
+      "cardDescription": "Import your bank statements, investment movements, or positions from a file.",
       "singleRunBadge": "Manual upload",
-      "formatsLabel": "Supported formats:",
+      "cardDropTitle": "Drop a file here or click to browse",
+      "cardDropActive": "Drop file to start importing",
+      "cardDropSubtitle": "Opens the import dialog with your file ready",
       "importButton": "Import...",
       "dialogTitle": "Import data from file",
-      "dialogDescription": "Upload a file, choose its template, and we'll process it immediately.",
+      "dialogDescription": "Upload a file to detect its columns automatically or choose one of your templates.",
       "additiveDisclaimer": "Imported data is appended to existing records. Previously saved data is never removed.",
-      "featureLabel": "Feature",
+      "featureLabel": "What to import?",
       "productsLabel": "Product",
       "productsHint": "Select the product type represented in the file.",
-      "productsPlaceholder": "Select a product",
       "productsInfo": "This feature is not limited to a specific product.",
       "templateLabel": "Template",
       "templatePlaceholder": "Select a template",
-      "templateFeatureHint": "Select a feature first to view its templates.",
+      "templateOptionalHint": "Optional — columns were detected automatically from the file.",
+      "templateFeatureHint": "Select what to import first to view its templates.",
       "templateInfo": "Templates define how we interpret each column.",
       "fileLabel": "File",
       "fileButton": "Choose file",
       "fileButtonChange": "Change file",
       "filePlaceholder": "No file selected. Drop a file here or click to browse.",
-      "fileHint": "Accepted formats: CSV, TSV, or XLSX.",
+      "fileHint": "Accepted formats: CSV, TSV, XLS, XLSX, HTML or PDF.",
       "fileHintSelected": "Ready to upload. Select another file if needed.",
       "numberFormatLabel": "Decimal format",
-      "numberFormatHint": "Match the separators used in your file.",
+      "numberFormatHint": "Used for columns whose separators can't be detected automatically.",
       "numberFormats": {
         "ENGLISH": "1,000.00",
         "EUROPEAN": "1.000,00"
       },
-      "datetimeHint": "Use the same date and datetime formatting found in your file. Both are required.",
+      "datetimeHint": "Date formats are optional. Leave them empty to detect them automatically, or enter the formats used in your file.",
+      "analysis": {
+        "analyzing": "Analyzing file...",
+        "matched": "Matches template “{template}”.",
+        "mismatch": "“{template}” doesn't match the columns of this file.",
+        "autoReady": "Ready to import",
+        "noMatch": "No template fits this file yet.",
+        "recognized": "{count} of {total} columns recognized automatically.",
+        "missingRequired": "Missing required fields: {fields}.",
+        "useTemplate": "Use “{template}”",
+        "useAutoDetect": "Import automatically",
+        "createFromFile": "Create template from file",
+        "currencyLabel": "Currency",
+        "currencyDetectedHint": "Detected from file",
+        "currencyDefaultHint": "Default currency (no currency column in file)",
+        "error": "We couldn't analyze the file. You can still pick a template."
+      },
+      "formatOptions": {
+        "title": "Format options",
+        "dates": "Dates",
+        "decimals": "Decimals",
+        "automatic": "Auto",
+        "detected": "Detected from the file"
+      },
       "importAction": "Preview",
+      "ai": {
+        "toggle": "Extract with AI",
+        "hint": "Use your AI models to read statements, receipts, screenshots or scanned documents.",
+        "disclosure": "The file content will be sent to your configured AI models.",
+        "instructionsLabel": "Notes for the AI (optional)",
+        "instructionsPlaceholder": "E.g. ignore card holds, amounts are in USD",
+        "suggest": "This file can't be read automatically. Try extracting it with AI.",
+        "extractedBy": "Extracted with {model}",
+        "settings": {
+          "title": "AI extraction",
+          "description": "Choose which AI models read your files when you import them with AI, and add notes that apply to every AI import.",
+          "priorityNotice": "Models are tried in order. Images and scanned PDFs skip the models that can't read them, and a failure moves the import to the next entry.",
+          "privacyNotice": "The content of the imported file is sent to the model. Nothing else from your data is shared.",
+          "instructionsLabel": "Notes for every AI import (optional)",
+          "instructionsHint": "Combined with the notes you write when importing a specific file."
+        }
+      },
+      "background": {
+        "continue": "Continue in background",
+        "running": "Importing...",
+        "ready": "Your file import is ready to review.",
+        "review": "Review"
+      },
       "errors": {
-        "featureRequired": "Select a feature to continue.",
+        "featureRequired": "Select what to import to continue.",
         "productRequired": "Select a product to continue.",
         "fileRequired": "Choose a file to import.",
         "dateFormatRequired": "Enter the date format used in the file.",
@@ -1511,10 +2108,6 @@
       "cardTitle": {
         "EXPORT": "Export templates",
         "IMPORT": "Import templates"
-      },
-      "cardDescription": {
-        "EXPORT": "Create templates for exporting your data in a consistent format.",
-        "IMPORT": "Create templates for importing external data quickly and easily."
       },
       "cardEmpty": "No templates yet.",
       "cardCountLabel": "{count} templates",
@@ -1585,6 +2178,17 @@
       "orGroupBadgeHint": "Alternative fields: {group}",
       "orGroupBadgeExplanation": "You must keep at least one of these fields selected.",
       "orGroupBlockedToggle": "Cannot exclude. Keep one: {group}",
+      "detectFromFile": {
+        "button": "Detect from file",
+        "detecting": "Analyzing file...",
+        "hint": "Upload or drop a sample file to map its columns automatically.",
+        "drop": "Drop the file to analyze it",
+        "summary": "{count} columns matched from {file}.",
+        "unmatched": "Columns not mapped: {columns}",
+        "missingRequired": "Required fields without a column: {fields}. Set a default value or a custom label.",
+        "noMatches": "No columns could be matched. Set the custom labels manually.",
+        "error": "We couldn't analyze the file. Try again."
+      },
       "defaultValueBadge": "Default value",
       "defaultValueHint": "Default value when omitted",
       "defaultValueExplanation": "If you don't provide this field in your import data, this default value will be used:",
@@ -1608,6 +2212,8 @@
         "active": "Active",
         "alias": "Alias",
         "amount": "Amount",
+        "amount_in": "Inflow amount",
+        "amount_out": "Outflow amount",
         "asset_type": "Asset type",
         "average_balance": "Average balance",
         "average_buy_price": "Average buy price",
@@ -1685,7 +2291,8 @@
         "iban": "IBAN",
         "symbol": "Symbol",
         "currency_amount": "Currency amount",
-        "contract_address": "Contract address"
+        "contract_address": "Contract address",
+        "counterparty": "Counterparty"
       },
       "enumValuesTitle": "Values",
       "errors": {
@@ -1763,6 +2370,12 @@
     "selectAccounts": "Select accounts...",
     "selectProductTypes": "Select product types...",
     "selectTransactionTypes": "Select transaction types...",
+    "scope": {
+      "label": "Show",
+      "all": "All",
+      "account": "Accounts",
+      "investment": "Investments"
+    },
     "form": {
       "createTitle": "Add transaction",
       "editTitle": "Edit transaction",
@@ -1787,6 +2400,17 @@
       "transferHint": "Use Transfer when an asset is moved or converted from one entity to another. In Spain, it is also used for tax-deferred exchanges between mutual funds.",
       "swap": "Swap",
       "swapRatio": "Ratio",
+      "splitRatio": "Split ratio",
+      "splitRatioHint": "Post-split shares divided by pre-split shares. Values above 1 increase the number of shares; values below 1 reduce it.",
+      "splitRatioForward": "Forward split (increases shares)",
+      "splitRatioReverse": "Reverse split (reduces shares)",
+      "splitRatioOneToOneDirection": "1:1 split (no share-count change)",
+      "splitRatioExample": "At this ratio, 1 pre-split share becomes {shares} post-split shares.",
+      "splitRatioOneToOne": "At this ratio, 1 share remains 1 share.",
+      "cashInLieuAmount": "Cash-in-lieu amount",
+      "cashInLieuAmountHint": "Gross cash proceeds received instead of fractional shares. Leave at 0 if no cash payout is due.",
+      "cashInLieuUnitPrice": "Cash-in-lieu unit price",
+      "cashInLieuUnitPriceHint": "Used to calculate fractional shares from the cash proceeds; required only when the cash-in-lieu amount is greater than zero.",
       "swapRatioHint": "Destination shares per origin share. Fills destination shares and price from the origin.",
       "origin": "Origin",
       "destination": "Destination",
@@ -1823,6 +2447,419 @@
       "more": "more",
       "listView": "List",
       "calendarView": "Calendar"
+    }
+  },
+  "labels": {
+    "title": "Labels",
+    "tabs": {
+      "labels": "Labels",
+      "rules": "Rules",
+      "automation": "Automation"
+    },
+    "base": {
+      "salary": "Salary",
+      "business_income": "Business income",
+      "rental_income": "Rental income",
+      "refunds": "Refunds",
+      "gifts_received": "Gifts received",
+      "interest": "Interest",
+      "other_income": "Other income",
+      "housing": "Housing",
+      "utilities": "Utilities",
+      "groceries": "Groceries",
+      "restaurants": "Restaurants",
+      "transport": "Transport",
+      "shopping": "Shopping",
+      "subscriptions": "Subscriptions",
+      "health": "Health",
+      "insurance": "Insurance",
+      "education": "Education",
+      "leisure": "Leisure",
+      "travel": "Travel",
+      "personal_care": "Personal care",
+      "pets": "Pets",
+      "family": "Family",
+      "gifts_donations": "Gifts & donations",
+      "taxes": "Taxes",
+      "bank_fees": "Bank fees",
+      "cash_withdrawal": "Cash withdrawal",
+      "debt_payments": "Debt payments",
+      "other_expense": "Other expenses",
+      "internal_transfer": "Internal transfer",
+      "savings_investment": "Savings & investment"
+    },
+    "origins": {
+      "MANUAL": "Manual",
+      "RULE": "Rules",
+      "EXTERNAL": "Suggestions"
+    },
+    "settlement": "Investment",
+    "settlementHint": "This movement is the cash side of an investment operation, so it is not counted as income or expense.",
+    "editTransactionLabels": "Edit labels",
+    "addLabel": "Label",
+    "searchLabels": "Search labels...",
+    "transactionLabelsSaved": "Labels updated",
+    "saveError": "Unable to save changes",
+    "deleteError": "Unable to delete",
+    "createRuleFromMovement": "Create rule",
+    "lockLabels": "Lock labels",
+    "lockLabelsHint": "Relabeling, rules and suggestions will never change the labels of this movement.",
+    "unlinkSettlement": "Unlink from investment operation",
+    "transferPair": "Transfer",
+    "transferPairOtherEntity": "another entity",
+    "transferPairHint": "Paired as a transfer with a movement of the same amount in {entity}.",
+    "unpairTransfer": "Unpair transfer",
+    "unpairTransferHint": "Labels are locked so this movement is not paired again.",
+    "newLabel": "New label",
+    "editLabel": "Edit label",
+    "labelName": "Name",
+    "labelDescription": "Description",
+    "labelDescriptionHint": "Optional. Helps suggestions understand what belongs to this label.",
+    "baseLabelNameHint": "Leave empty to keep the default name.",
+    "nameRequired": "Enter a name",
+    "color": "Color",
+    "customColor": "Custom color",
+    "category": "Type",
+    "advanced": "Advanced",
+    "subcategory": "Subcategory",
+    "protectedLabel": "Protected label",
+    "subcategories": {
+      "NEED": "Need",
+      "WANTS": "Wants",
+      "SAVINGS": "Savings",
+      "NONE": "None"
+    },
+    "categoryHints": {
+      "EXPENSE": "Grouped with your spending labels.",
+      "INCOME": "Grouped with your income labels.",
+      "EXCLUDED": "Movements with this label are not counted as income or expenses, e.g. transfers between your own accounts."
+    },
+    "excluded": "Excluded",
+    "labelSaved": "Label saved",
+    "labelDeleted": "Label deleted",
+    "usage": "{count} movements",
+    "noUsage": "Not used yet",
+    "changeIcon": "Change icon",
+    "categories": {
+      "EXPENSE": "Spending",
+      "INCOME": "Income",
+      "EXCLUDED": "Not counted in totals"
+    },
+    "deleteLabelTitle": "Delete label",
+    "deleteLabelMessage": "Delete the label \"{name}\"? It will be removed from every movement.",
+    "deleteLabelWarning": "Rules that only apply this label will also be deleted.",
+    "unlabeled": "Unlabeled",
+    "anyLabel": "Any label",
+    "includeLabel": "With this label",
+    "excludeLabel": "Without this label",
+    "counterparty": "Counterparty",
+    "searchTextPlaceholder": "Search by name",
+    "manualLabelsHint": "Labels chosen here are kept. Leave empty to let your rules decide.",
+    "rules": {
+      "newRule": "New rule",
+      "editRule": "Edit rule",
+      "name": "Name",
+      "namePlaceholder": "Optional",
+      "when": "When the movement matches",
+      "then": "Apply these labels",
+      "textField": "Field",
+      "textOperator": "Condition",
+      "textValue": "Text",
+      "textValuePlaceholder": "e.g. netflix, spotify",
+      "textValuesHint": "Press Enter or comma to add more values, any of them matches",
+      "textValuesHintRegex": "Press Enter to add more patterns, any of them matches",
+      "removeValue": "Remove {value}",
+      "maxTextValues": "Up to {max} values",
+      "moreValues": "+{count}",
+      "fields": {
+        "ANY": "All",
+        "NAME": "Name",
+        "COUNTERPARTY": "Counterparty"
+      },
+      "operators": {
+        "CONTAINS": "Contains",
+        "STARTS_WITH": "Starts with",
+        "EQUALS": "Is exactly",
+        "REGEX": "Matches pattern"
+      },
+      "anyType": "Any type",
+      "lookIn": "Look in",
+      "amount": "Amount",
+      "min": "Min",
+      "max": "Max",
+      "dateRange": "Dates",
+      "moreConditions": "More conditions",
+      "minAmount": "Minimum amount",
+      "maxAmount": "Maximum amount",
+      "anyCurrency": "Any currency",
+      "dayOfMonth": "Day of month",
+      "dayFrom": "From day",
+      "dayTo": "To day",
+      "dayOfMonthHint": "Ranges can wrap around the month end, e.g. 28 – 3.",
+      "applyToExisting": "Apply to existing movements",
+      "applyToExistingHint": "Labels already matching movements, except the ones with kept labels.",
+      "preview": "Preview",
+      "previewCount": "{count} movements match",
+      "conditionRequired": "Add at least one condition",
+      "alternativeConditionRequired": "Alternative conditions {index} are empty, add at least one condition",
+      "addAlternative": "Add alternative conditions",
+      "alternative": "Alternative conditions {index}",
+      "removeAlternative": "Remove alternative conditions {index}",
+      "or": "or",
+      "maxAlternatives": "Up to {max} alternative conditions per rule",
+      "alternativesHint": "Labels movements matching any of the alternative conditions.",
+      "labelRequired": "Choose at least one label",
+      "invalidRule": "The rule is not valid, review the conditions",
+      "saved": "Rule saved",
+      "savedApplied": "Rule saved and applied to {count} movements",
+      "deleted": "Rule deleted",
+      "emptyTitle": "No rules yet",
+      "empty": "Rules label your movements automatically. Create one here or use \"Create rule\" from any movement.",
+      "unnamed": "Unnamed rule",
+      "daysSummary": "Days {from} – {to}",
+      "kind": "Rule type",
+      "kinds": {
+        "MATCH": "Match conditions",
+        "TRANSFER": "Transfers between accounts"
+      },
+      "kindHints": {
+        "MATCH": "Labels each movement matching text, type, amount or dates.",
+        "TRANSFER": "Pairs money leaving one account with the same amount arriving at another."
+      },
+      "transferWhen": "When two movements look like a transfer",
+      "transferExplanation": "An outflow in one account and an inflow of the same amount and currency in another account, within the allowed days, are paired and both get labeled. Accounts of the same entity are only paired when their IBANs are known.",
+      "transferThen": "Label both movements with",
+      "transferApplyToExistingHint": "Pairs and labels existing movements too, except the ones with kept labels.",
+      "transferEntitiesHint": "Leave empty to pair movements across all your entities.",
+      "accounts": "Accounts",
+      "anyAccount": "Any account",
+      "accountsHint": "Only movements of these accounts. Movements without a known IBAN never match.",
+      "transferAccountsHint": "Both movements must belong to these accounts. Leave empty to use all accounts.",
+      "transferUnnamed": "Transfers between my accounts",
+      "maxDays": "Maximum days apart",
+      "maxDaysHint": "Days allowed between the outflow and the inflow. 0 means same day.",
+      "maxDaysSummary": "Up to {days} days apart",
+      "sameDay": "Same day",
+      "deleteTitle": "Delete rule",
+      "deleteMessage": "Delete this rule? Labels it applied will be removed from movements."
+    },
+    "relabel": {
+      "title": "Relabel movements",
+      "description": "Run your rules again over existing movements. Movements with kept labels and investment settlements are skipped.",
+      "open": "Relabel",
+      "count": "Count",
+      "run": "Relabel",
+      "withLabels": "With labels",
+      "withoutLabels": "Without labels",
+      "unlabeledOnly": "Only unlabeled movements",
+      "replace": "Replace labels from",
+      "lockedHint": "Movements with locked labels are never changed.",
+      "includeExternal": "Use {provider} as fallback when no rule matches",
+      "includeExternalHint": "Movements left without a label after your rules run are sent to {provider} for a suggestion. Uses your External suggestions setup.",
+      "retryUnmatched": "Retry movements {provider} could not label before",
+      "retryUnmatchedHint": "By default they are skipped to avoid paying for them again.",
+      "matched": "{count} movements selected",
+      "summary": "{rules} labeled by rules · {external} labeled by suggestions",
+      "done": "Movements relabeled",
+      "externalFailed": "Movements relabeled, but suggestions could not be retrieved",
+      "providerUsed": "Provider used: {provider} ({model})",
+      "fallbackUsed": "Fallback used: {provider} ({model})",
+      "externalModelUnavailable": "the selected model is no longer available, your existing suggestions were kept. Choose another model in the suggestions settings.",
+      "externalReauthRequired": "the sign-in to the suggestions provider expired. Sign in again in Integrations."
+    },
+    "automation": {
+      "rulesTitle": "Rules",
+      "rulesAlwaysOn": "Apply rules to new movements",
+      "rulesAlwaysOnHint": "Every movement that is synced, imported or added manually is labeled by your enabled rules as soon as it is saved.",
+      "alwaysOn": "Always on",
+      "optional": "Optional"
+    },
+    "external": {
+      "title": "External suggestions",
+      "enable": "Use an external provider",
+      "description": "Label the movements that none of your rules match with an external model.",
+      "moreSettings": "More settings",
+      "noProviders": "No providers available.",
+      "provider": "Provider",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "unavailableHere": "Not available on this device",
+      "providerUnavailable": "{provider} is unavailable on this platform and this entry will be skipped. Other ready priorities can still run. Its settings are kept for supported platforms.",
+      "connectProvider": "Configure it in integrations",
+      "connectRequired": "Connect the provider or turn off external suggestions to save.",
+      "model": "Model",
+      "decisionModel": "Decision model",
+      "customModel": "Other model",
+      "customModelHint": "Use any other model ID offered by {provider}.",
+      "customModelUnlistedHint": "For a model your server can run but does not list above, for example one behind a proxy or an alias.",
+      "customModelPlaceholder": "openai/gpt-6-luna",
+      "customModelPlaceholders": {
+        "OPENAI": "gpt-6.1-sol",
+        "OPENAI_COMPATIBLE": "qwen3.5:9b"
+      },
+      "customModelNotice": "Some models can be slow and expensive when categorizing many movements. Faster and cheaper models are recommended.",
+      "validate": "Validate",
+      "modelValid": "Model supported",
+      "modelInvalid": "Model not found or not supported",
+      "upstreamProvider": "Provider",
+      "upstreamProviderPlaceholder": "Provider (optional)",
+      "upstreamProviderHint": "Pins this entry to one upstream provider. The next labeling priority can still be used if this entry fails.",
+      "priorityTitle": "Provider priority",
+      "platformPriorityNotice": "Providers are tried in order. Methods unavailable on this platform or requiring sign-in are skipped. A provider failure can also move labeling to the next entry.",
+      "addProvider": "Add provider",
+      "editProvider": "Edit {provider}",
+      "removeProvider": "Remove {provider}",
+      "reorderProvider": "Reorder {provider}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "preferredHere": "Preferred here",
+      "priorityStates": {
+        "connected": "Ready as fallback",
+        "notConnected": "Not connected",
+        "expired": "Sign-in expired",
+        "unavailableHere": "Unavailable here"
+      },
+      "noEligibleProvider": "No configured provider is ready on this platform. Your priority list is preserved.",
+      "duplicateProvider": "Each provider, model and upstream combination must be unique.",
+      "minConfidence": "Minimum confidence (%)",
+      "minConfidenceHint": "Suggestions below this confidence are discarded.",
+      "minConfidenceNotApplicable": "This model does not report confidence, so every suggestion is applied.",
+      "maxPerRun": "Maximum movements per run",
+      "maxPerRunHint": "Limits usage on each sync or relabel.",
+      "autoRun": "Use as fallback when no rule matches",
+      "autoRunHint": "When new movements arrive (syncs, imports or manual entries), your rules are applied first and only the ones left without a label are sent to the provider for a suggestion. When off, the provider is only used when you run a relabel.",
+      "examples": "Feed with examples",
+      "examplesHint": "Include some of your already labeled movements with each request so the model learns how you label and suggests more accurately.",
+      "examplesCount": "Number of examples",
+      "examplesFrom": "Use labels set by",
+      "instructions": "Custom instructions",
+      "instructionsHint": "For advanced users. Extra guidance added to what is sent to the model, for example how to label specific payees.",
+      "instructionsPlaceholder": "e.g. Transfers from Ana are rent. Padel club payments are leisure.",
+      "privacyNotice": "Movement names, counterparties, amounts, currencies and dates are sent to the provider. Account numbers and balances are never shared.",
+      "providerAndModelRequired": "Choose a provider and a model",
+      "loadingModels": "Loading models...",
+      "noModelsAvailable": "No models available yet.",
+      "searchModels": "Search models",
+      "noModelsMatch": "No models match your search.",
+      "modelsError": "Could not load the models from the provider.",
+      "modelUnavailable": "The selected model ({model}) is no longer available. Choose another one.",
+      "tokenPrice": "{input} / {output} per 1M",
+      "tokenPriceHint": "Price per 1M input / output tokens",
+      "manageModels": "Manage models",
+      "modelLoaded": "Loaded",
+      "modelFailed": "Failed to start",
+      "modelLoadFailed": "{model} failed to start the last time it was used. It may not be supported or need more memory. Choose another model or check Manage models.",
+      "smallModelWarning": "Small models may not handle this many labels well and can suggest the wrong ones. Larger models give better results."
+    }
+  },
+  "cashflow": {
+    "title": "Activity",
+    "tabs": {
+      "analysis": "Analysis"
+    },
+    "presets": {
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "last3Months": "3 months",
+      "last6Months": "6 months",
+      "last12Months": "12 months",
+      "ytd": "Year to date",
+      "custom": "Custom"
+    },
+    "income": "Income",
+    "expenses": "Expenses",
+    "net": "Net",
+    "savingsRate": "Savings rate",
+    "targetShort": "target",
+    "expensesToIncomeRatio": "Expenses as % of income",
+    "vsPrevious": "Change vs previous period",
+    "movementsCount": "{count} movements",
+    "excludedCount": "{count} excluded",
+    "excludedInfo": "Investment settlements and movements with labels excluded from totals are not counted.",
+    "evolution": "Evolution",
+    "evolutionViews": {
+      "bars": "Bar chart",
+      "composition": "Spending composition",
+      "heatmap": "Daily heatmap"
+    },
+    "evolutionViewLabels": {
+      "bars": "Spending",
+      "composition": "Expenses",
+      "heatmap": "Daily"
+    },
+    "composition": {
+      "modes": {
+        "labels": "Labels",
+        "budget": "Needs, wants & savings"
+      },
+      "otherLabels": "Other labels",
+      "remainder": "Remainder",
+      "spending": "Spending",
+      "savings": "Savings"
+    },
+    "heatmap": {
+      "hint": "Hover or tap a day to see its movements",
+      "noMovements": "No movements",
+      "view": "View"
+    },
+    "empty": {
+      "title": "Your cashflow chart will appear here",
+      "description": "Add earnings and expenses to see them displayed in this chart.",
+      "filteredTitle": "No data for the selected filters",
+      "filteredDescription": "Try adjusting the date range or selected entities.",
+      "goToTransactions": "Go to transactions",
+      "noExpenses": "No expenses in this period",
+      "noIncome": "No income in this period",
+      "noCounterparties": "No movements in this period"
+    },
+    "byLabel": "By label",
+    "overlapHint": "Movements with several labels count in each of them.",
+    "topCounterparties": "Main movements",
+    "budget": {
+      "title": "Budget performance",
+      "saved": "Saved",
+      "needs": "Needs",
+      "wants": "Wants",
+      "targetInfo": "Targets come from your current recurring budget, applied to every calendar month in the period. Target percentages are shares of your recurring earnings. Actual amounts cover the selected Activity dates. Needs and Wants follow expense label subcategories. Unlabeled expenses count as Needs; movements with both subcategories count once as Wants. Invested includes net SAVINGS-labeled movements plus purchases and investments minus sales and principal repayments. Linked investment cash movements are counted only through the investment transaction.",
+      "investedBreakdown": "Invested breakdown",
+      "savingsMovements": "Savings movements",
+      "investmentTransactions": "Investment transactions",
+      "actual": "Actual",
+      "notSet": "Not set",
+      "noTarget": "No target",
+      "noLabelTargets": "No label targets",
+      "incompleteTarget": "Incomplete",
+      "incomplete": "Some budget amounts have no exchange rate. Comparisons are incomplete.",
+      "unlinked": "Not linked",
+      "empty": "No budget entries for these months",
+      "openBudget": "Open budget",
+      "difference": "Difference",
+      "available": "Available",
+      "exceeded": "Exceeded",
+      "remaining": "Remaining",
+      "extra": "Extra"
+    },
+    "recurring": {
+      "title": "Historic recurring movements",
+      "description": "Recurring movements detected across all available history, regardless of the selected date range.",
+      "empty": "No recurring movements detected yet",
+      "emptyHint": "Regular payments and income show up here after a few repetitions.",
+      "next": "Next {date}",
+      "occurrences": "{count} times",
+      "upTo": "up to {amount}",
+      "track": "Add",
+      "tracked": "Added to budget",
+      "trackedBadge": "Budgeted",
+      "trackedAs": "Budget entry",
+      "openRecurring": "Open budget",
+      "budgetLabel": "Budget label",
+      "noLabel": "No label",
+      "showMore": "Show more",
+      "ignore": "Ignore",
+      "ignoredToast": "Movement ignored",
+      "ignoredSection": "Ignored ({count})",
+      "restore": "Restore",
+      "restoredToast": "Movement restored"
     }
   },
   "time": {
@@ -1875,7 +2912,10 @@
       "SWITCH_FROM": "F. Switch From",
       "SWITCH_TO": "F. Switch To",
       "INVESTMENT": "Investment",
-      "FEE": "Fee"
+      "FEE": "Fee",
+      "SPLIT": "Split",
+      "INFLOW": "Inflow",
+      "OUTFLOW": "Outflow"
     },
     "productType": {
       "ACCOUNT": "Account",
@@ -2106,12 +3146,14 @@
     "validationError": "Validation Error",
     "unexpectedColumn": "Unexpected Column",
     "unknownError": "Unknown Error",
+    "duplicated": "Duplicated Transaction",
     "sheetNotFoundMessage": "Sheet {entry} was not found",
     "missingFieldMessage": "Missing required fields in {entry}:",
     "validationErrorMessage": "Validation errors in {entry}:",
     "unexpectedColumnMessage": "Ignored columns in {entry}:",
     "validationErrorRow": "Row: {row}",
     "fieldError": "Field {field}: invalid value {value}",
+    "duplicatedMessage": "Skipped in {entry}: reference {ref} is already used by another transaction of this entity.",
     "unknownErrorMessage": "Unknown error in {entry}"
   },
   "countries": {
@@ -2154,7 +3196,7 @@
     "showNumbers": "Show details",
     "hideNumbers": "Hide details",
     "totalBalance": "Total Balance",
-    "totalCardUsed": "Total Card Usage",
+    "totalCreditCardUsed": "Credit card used",
     "totalDebt": "Outstanding Debt",
     "monthlyPayments": "Monthly Payments",
     "avgInterest": "avg. interest",
@@ -2173,7 +3215,9 @@
     "limit": "Limit",
     "utilization": "Utilization",
     "inactive": "Inactive",
-    "principalOutstanding": "Principal Outstanding",
+    "principalOutstanding": "Outstanding",
+    "installment": "Installment",
+    "next": "Next",
     "monthlyInstallment": "Monthly Installment",
     "installmentByFrequency": {
       "WEEKLY": "Weekly Installment",
@@ -2219,24 +3263,59 @@
     "FUND_PORTFOLIO": "Fund Portfolio"
   },
   "management": {
-    "title": "Management",
-    "recurring": "Recurring",
+    "title": "My Money",
+    "recurring": "Budget",
     "pending": "Pending",
-    "recurringMoney": "Recurring Money",
-    "recurringMoneyDescription": "Manage your recurring income and expenses",
-    "pendingMoney": "Pending Money",
+    "recurringMoney": "Budget",
+    "recurringMoneyDescription": "Your recurring earnings, expenses and investments",
+    "pendingMoney": "Pending",
     "pendingMoneyDescription": "Manage your one-time income and expenses",
     "autoContributions": "Contributions",
     "autoContributionsDescription": "Review your periodic investment contributions",
+    "cashflow": "Activity",
+    "cashflowDescription": "Analyze your income and spending, organize movements with labels and rules",
+    "labels": "Labels & Rules",
+    "labelsDescription": "Organize your account movements with labels",
+    "tabs": {
+      "overview": "Overview",
+      "earnings": "Earnings",
+      "expenses": "Expenses",
+      "investments": "Investments"
+    },
+    "overview": {
+      "suggestionsHint": "{count} suggested recurring expenses from your loans",
+      "review": "Review"
+    },
+    "upcoming": {
+      "title": "Upcoming",
+      "agenda": "Agenda",
+      "month": "Month",
+      "empty": "Nothing scheduled in the next {days} days",
+      "showAll": "Show all",
+      "showLess": "Show less"
+    },
     "earnings": "Earnings",
     "expenses": "Expenses",
-    "addNew": "Add new",
+    "addNew": "Add",
     "name": "Name",
     "namePlaceholder": "Enter name",
     "amount": "Amount",
     "amountPlaceholder": "Enter amount",
     "category": "Category",
+    "categoryFilter": {
+      "title": "Categories",
+      "include": "Include category",
+      "exclude": "Exclude category"
+    },
+    "categoryLegend": {
+      "showMore": "Show +{count}"
+    },
     "categoryPlaceholder": "Enter category",
+    "budgetLabel": {
+      "title": "Label",
+      "help": "Link a label to compare this budget with spending and income in Activity.",
+      "unassigned": "Unassigned"
+    },
     "iconLabel": "Icon",
     "frequencyLabel": "Frequency",
     "flowSubtype": "Type",
@@ -2262,6 +3341,7 @@
     "deleteError": "Error deleting item",
     "loadError": "Error loading data",
     "optional": "Optional",
+    "recommended": "Recommended",
     "flowType": {
       "EARNING": "Earning",
       "EXPENSE": "Expense"
@@ -2289,10 +3369,6 @@
     "markCompleted": "Mark as completed",
     "markCompletedTitle": "Complete {type}",
     "markCompletedConfirm": "Mark this {type} as completed? It will no longer be counted in your pending totals.",
-    "applyToAccountBalance": "Apply to account balance",
-    "applyToAccountBalanceHint": "The settled amount will be added to or subtracted from the selected account.",
-    "selectAccount": "Select an account",
-    "noManualAccounts": "There are no manually entered accounts to apply this change to. Create one to enable this option.",
     "markActive": "Reactivate",
     "statusFilter": "Status",
     "filters": "Filters",
@@ -2304,10 +3380,10 @@
     },
     "unsavedChanges": "You have unsaved changes",
     "requiredFields": "Required fields",
-    "sortBy": "Sort by",
+    "sortBy": "Sort",
     "sortByAmount": "Amount",
     "sortByDate": "Date",
-    "groupBy": "Group by",
+    "groupBy": "Group",
     "groupByCategory": "Category",
     "uncategorized": "Uncategorized",
     "nextPayment": "Next",
@@ -2315,10 +3391,14 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "inDays": "In {days} days",
-    "monthlyRecurringEarnings": "Monthly recurring earnings",
-    "monthlyRecurringExpenses": "Monthly recurring expenses",
-    "savableAmount": "Savable amount",
-    "monthlyInvestedAmount": "Monthly invested",
+    "monthlyRecurringEarnings": "Monthly earnings",
+    "monthlyRecurringExpenses": "Monthly expenses",
+    "flowDistributionEmptyTitle": "Your monthly distribution will appear here",
+    "flowDistributionEmptyDescription": "Add recurring earnings and expenses to see their distribution here.",
+    "savableAmount": "Savings",
+    "remainingCash": "Remaining cash",
+    "remainingCashDescription": "Monthly earnings left after recurring expenses and investments ({percentage}% of earnings).",
+    "monthlyInvestedAmount": "Invested",
     "savingsRate": "Savings rate",
     "investedRate": "Invested rate",
     "ofEarnings": "of earnings",
@@ -2362,9 +3442,7 @@
     "goToIntegrations": "Go to Integrations",
     "contributionsDistribution": "Contribution distribution",
     "other": "Other",
-    "monthlyPerTarget": "Monthly by target",
-    "activeContributions": "Active contributions",
-    "monthlyAverageContribution": "Monthly avg. contribution",
+    "monthlyAverageContribution": "Monthly",
     "source": "Source",
     "manualContributions": {
       "unnamed": "Manual contribution",
@@ -2373,8 +3451,9 @@
       "editTitle": "Edit contribution",
       "entity": "Entity",
       "targetName": "Target name",
-      "targetNameHelper": "Optional friendly name shown in the list",
-      "targetHelper": "ISIN, IBAN or identifier",
+      "targetNameHelper": "Leave empty to use the name",
+      "optionalFields": "Optional fields",
+      "cryptoTargetIdentifier": "Symbol or contract address",
       "currency": "Currency",
       "suggestions": "Suggestions",
       "noSuggestions": "No suggestions available",
@@ -3408,6 +4487,7 @@
     "dataDirPlaceholder": "Default location",
     "logDir": "Log directory",
     "logDirPlaceholder": "Default location",
+    "openFolder": "Open folder",
     "logLevel": "Console log level",
     "logFileLevel": "File log level",
     "inheritLogLevel": "Same as console log level",
@@ -3419,5 +4499,302 @@
     "resetConfirmMessage": "Are you sure you want to reset all advanced settings to their defaults?",
     "resetConfirmWarning": "The app will restart after resetting.",
     "availableAfterLoading": "Available after loading"
+  },
+  "manualAccountBalance": {
+    "accountLabel": "Account",
+    "optionalAccountPlaceholder": "Select an account (optional)",
+    "enterIbanManually": "Enter IBAN manually",
+    "selectFromAccounts": "Select from accounts",
+    "clearAccount": "Clear selected account",
+    "apply": "Apply to account balance",
+    "settleHint": "The settled amount will be added to or subtracted from the selected account.",
+    "transactionHint": "Adds or subtracts the net transaction amount from this manual account.",
+    "selectAccount": "Select an account",
+    "selectAccountAboveHint": "Select a manual account above to update its balance.",
+    "selectAccountError": "Select a manual account to update",
+    "noManualAccounts": "There are no manually entered accounts to apply this change to. Create one to enable this option.",
+    "noManualAccountsForEntity": "The selected entity has no manually entered accounts. Create one in Banking to enable this option.",
+    "syncedAccountHint": "Synced accounts update their balance automatically when fetched. Select a manual account to adjust its balance.",
+    "customIbanHint": "This IBAN does not match any manual account of the selected entity.",
+    "syncedBadge": "Synced",
+    "manualBadge": "Manual",
+    "previewLabel": "New balance"
+  },
+  "expenseAnalysis": {
+    "title": "Spending analysis",
+    "navLabel": "Analysis",
+    "refresh": "Refresh",
+    "source": {
+      "placeholder": "All banks"
+    },
+    "categorizer": {
+      "title": "Categorize with Jev",
+      "description": "Connect Jev from the app. The key stays in this local profile. OpenRouter uses model ~typesafe/jev-latest. Direct uses Jev at api.typesafe.ai.",
+      "openrouter": "OpenRouter",
+      "direct": "Jev direct",
+      "apiKey": "API key",
+      "openrouterHint": "OpenRouter key",
+      "directHint": "TypeSafe key",
+      "connect": "Connect",
+      "checking": "Checking key…",
+      "connected": "Jev is connected",
+      "disconnect": "Disconnect",
+      "using": "{provider} · {hint}",
+      "recategorize": "Classify what is pending",
+      "working": "Categorizing…",
+      "done": "Updated {n} movements",
+      "context": "Context",
+      "contextTitle": "Household context",
+      "contextHint": "Used by Jev and by assistants connected through MCP to classify your spending. Adjust shops, habits or house rules.",
+      "contextSave": "Save",
+      "contextCancel": "Cancel"
+    },
+    "presets": {
+      "month": "This month",
+      "prevMonth": "Last month",
+      "3m": "3 months",
+      "6m": "6 months",
+      "year": "Year",
+      "all": "All",
+      "custom": "Custom"
+    },
+    "from": "From",
+    "to": "To",
+    "activeView": "Active view",
+    "day": "Day {day}",
+    "fromTo": "{from} – {to}",
+    "viewTransactions": "View transactions",
+    "backToFullPeriod": "Back to full period",
+    "kpis": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "savingsRate": "Savings rate",
+      "savingsRateSub": "{saved} saved, {invested} invested",
+      "avgDailySpend": "Avg. daily spend",
+      "vsPrevious": "vs previous period",
+      "reimbursed": "{amount} paid back"
+    },
+    "cashflow": {
+      "title": "Daily cashflow",
+      "hintDesktop": "Click a day · drag to select a range",
+      "hintMobile": "Tap a day to see its movements",
+      "income": "Income",
+      "expense": "Spending"
+    },
+    "distribution": {
+      "title": "Spending distribution",
+      "hint": "Click a slice to filter the cashflow and the heatmap",
+      "hintMobile": "Tap a category to filter the whole page"
+    },
+    "ranking": {
+      "title": "Ranking by category",
+      "total": "{amount} total",
+      "times": "{n}×"
+    },
+    "rule": {
+      "title": "50/30/20 rule",
+      "subtitle": "needs / wants / savings",
+      "needs": "Needs",
+      "wants": "Wants",
+      "savings": "Saved and invested",
+      "target": "target {pct}%",
+      "liquid": "Kept as cash"
+    },
+    "recurring": {
+      "title": "Fixed costs & subscriptions",
+      "subtitle": "auto-detected",
+      "perMonth": "/month (est.)",
+      "description": "What goes out every month in fixed costs and subscriptions (last {months} months).",
+      "empty": "No recurring expenses detected in the last {months} months.",
+      "months": "{n}m",
+      "next": "next {day}"
+    },
+    "budgets": {
+      "title": "Budgets",
+      "subtitle": "this period",
+      "category": "Category",
+      "amount": "Per month",
+      "add": "Add",
+      "empty": "Set monthly budgets for the categories you want to keep an eye on.",
+      "periodHint": "{amount}/month × {months}",
+      "remove": "Remove budget",
+      "modeReal": "Actual",
+      "modePlan": "Plan",
+      "planTitle": "Next month plan",
+      "planSubtitle": "project next month's budget",
+      "planIncomes": "Projected income",
+      "planIncomesEmpty": "Add the income sources you expect to receive next month.",
+      "planExpenses": "Projected expenses",
+      "planExpensesEmpty": "Add spending categories to know how much you can afford.",
+      "planSummary": "{income} income · {expenses} expenses · you'd save {savings} ({pct}%)",
+      "planSummaryDeficit": "{income} income · {expenses} expenses · you'd overspend by {deficit}",
+      "planPctOfIncome": "{pct}% of income",
+      "planIncomePlaceholder": "Income source",
+      "split": "Split",
+      "splitBadge": "Split into {n}",
+      "splitAddPart": "Add part",
+      "splitSumMustMatch": "Parts must total {amount}",
+      "splitSumShort": "Missing {amount} to cover the total",
+      "splitSumOver": "Over by {amount} of the total",
+      "splitRemove": "Remove part",
+      "splitRemoveAll": "Remove split",
+      "splitNote": "Note (optional)",
+      "splitCategoryLabel": "Category",
+      "splitAmountLabel": "Amount",
+      "total": "Total budget / spent"
+    },
+    "heatmap": {
+      "title": "Daily spending heatmap",
+      "hint": "Click a day to see its movements and filter the page to that day.",
+      "empty": "No spending recorded in {year}.",
+      "less": "Less",
+      "more": "More",
+      "spent": "{amount} spent"
+    },
+    "evolution": {
+      "title": "Last 12 months"
+    },
+    "merchants": {
+      "title": "Top merchants",
+      "empty": "No spending in this period."
+    },
+    "movements": {
+      "title": "Movements",
+      "selection": "Movements in selection",
+      "empty": "No movements.",
+      "openInTransactions": "Open in Transactions",
+      "close": "Close",
+      "changeCategory": "Change category",
+      "exclude": "Don't count this payment",
+      "include": "Count this payment again",
+      "excluded": "Excluded from analysis",
+      "showAll": "Show all ({n})",
+      "business": "business",
+      "paidOf": "of {amount}",
+      "remember": "Remember for {name}",
+      "markBusiness": "Mark as business",
+      "markPersonal": "Mark as personal"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "categories": "Categories",
+      "calendar": "Calendar",
+      "planning": "Planning"
+    },
+    "empty": {
+      "title": "No bank movements yet",
+      "description": "Connect a bank (e.g. Santander through Enable Banking or GoCardless) from Integrations and fetch its data to see your spending analysis here.",
+      "goToIntegrations": "Go to Integrations",
+      "forSourceTitle": "No movements for this bank",
+      "forSourceDescription": "There are no account transactions for {name} yet. Fetch them from Integrations to see this bank's spending analysis."
+    },
+    "noExpenses": "No spending in this period.",
+    "noData": "No movements in this range.",
+    "loadError": "Couldn't load the transactions",
+    "categories": {
+      "salary": "Salary",
+      "otherIncome": "Other income",
+      "bizumReceived": "Bizum received",
+      "interest": "Interest",
+      "housing": "Housing",
+      "utilities": "Utilities",
+      "groceries": "Groceries",
+      "restaurants": "Restaurants",
+      "transport": "Transport",
+      "subscriptions": "Subscriptions",
+      "leisure": "Leisure",
+      "health": "Health",
+      "shopping": "Shopping",
+      "familyFriends": "Family & friends",
+      "sports": "Sports",
+      "travel": "Travel",
+      "fees": "Fees",
+      "uncategorized": "Uncategorized",
+      "ownTransfer": "Own transfer",
+      "savingsInvestment": "Savings & investment",
+      "cashWithdrawal": "Cash",
+      "beauty": "Beauty",
+      "softwareAi": "Software & AI",
+      "education": "Education",
+      "pets": "Pets",
+      "insurance": "Insurance",
+      "invoices": "Invoices",
+      "refunds": "Refunds",
+      "taxes": "Taxes",
+      "debt": "Debt",
+      "giftsDonations": "Gifts & donations",
+      "reimbursement": "Reimbursement",
+      "cancelled": "Cancelled"
+    },
+    "insights": {
+      "title": "What matters now",
+      "empty": "Nothing to point out.",
+      "forecast": "Spending forecast for this month",
+      "forecastDetail": "{spent} spent + {pending} of fixed charges + {variable} of daily life",
+      "forecastSaved": "Expected savings: {amount}",
+      "kinds": {
+        "budgetExceeded": "{category}: over budget, {amount} of {reference}.",
+        "budgetPace": "{category}: you will exceed the budget at this pace. {amount} of {reference} so far.",
+        "priceRise": "{subject} went up: {amount}, it was {reference}.",
+        "newRecurring": "New monthly charge: {subject}, {amount}.",
+        "duplicate": "Charged twice? {subject}, {amount} two times ({day}).",
+        "unusual": "Unusual expense: {subject}, {amount} ({day}).",
+        "categorySpike": "{category}: {amount} this month, your average is {reference}.",
+        "overspending": "On average you spend {amount} a month and earn {reference}.",
+        "uncategorized": "{amount} uncategorized, {reference}% of the last 90 days.",
+        "pendingMatches": "{reference} possible reimbursements to confirm ({amount}).",
+        "invoiceTaxes": "You received {amount} from invoices in 90 days. It may include VAT and taxes to be paid.",
+        "consentExpiring": "The permission of {subject} expires on {day}. Link it again."
+      }
+    },
+    "review": {
+      "title": "To review",
+      "subtitle": "what the engine is not sure about",
+      "empty": "Nothing pending.",
+      "matches": "Is this paying you back?",
+      "accept": "Yes, it is their part",
+      "reject": "Not related",
+      "categorize": "What is this?",
+      "categorizeHint": "It is remembered for every movement of the same shop.",
+      "choose": "Choose…",
+      "showLess": "Show less"
+    },
+    "cushion": {
+      "title": "Cushion",
+      "subtitle": "cash in all your accounts",
+      "runway": "Covers {months} months of spending",
+      "target": "Desired cushion",
+      "months": "{n} months",
+      "above": "{amount} above your cushion of {target}. Take taxes and planned expenses into account.",
+      "below": "{amount} short of your cushion of {target}.",
+      "atLeast": "at least {amount}",
+      "minimumHint": "The bank does not share this balance. It is the minimum according to transfers: enter the real one to track it.",
+      "setBalance": "Set the balance of {name}",
+      "realBalance": "Real balance today",
+      "save": "Save"
+    }
+  },
+  "funds": {
+    "diversification": {
+      "title": "Diversification",
+      "tabSectorial": "Sectoral",
+      "tabRegional": "Regional",
+      "tabAssetAllocation": "Asset allocation",
+      "tabCapitalization": "Capitalization",
+      "subtitleSectorial": "Exposure by sectors",
+      "subtitleRegional": "Exposure by regions",
+      "subtitleAssetAllocation": "Asset allocation breakdown",
+      "subtitleCapitalization": "Exposure by market capitalization",
+      "summary": "{count} funds · {covered} with breakdown",
+      "footer": "Data as of {date} · Weighted by market value · {missing} funds without exposure data",
+      "loading": "Loading diversification…",
+      "emptyTitle": "No exposure data",
+      "emptyDescription": "We couldn't retrieve the breakdown for any of your funds.",
+      "fundsSelectorLabel": "Funds",
+      "fundsSelectorAll": "All eligible funds",
+      "fundsSelectorNone": "No matches",
+      "fundsSelectorSome": "{count} selected",
+      "fundsSelectorSearch": "Search funds…"
+    }
   }
 }

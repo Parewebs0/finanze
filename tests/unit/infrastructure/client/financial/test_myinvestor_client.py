@@ -1,3 +1,4 @@
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -327,3 +328,166 @@ class TestMyInvestorLoginDeviceId:
         assert client._device_id == device_id
         token_headers = client._post_request.call_args_list[1].kwargs["headers"]
         assert token_headers["x-device-id"] == device_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "version,account_id,expected_path",
+    [
+        (
+            2,
+            "cash-account",
+            "/cperf-server/api/v2/cash-accounts/cash-account/flows?dateFrom=20261001&dateTo=20261024",
+        ),
+        (
+            3,
+            "cash-uuid",
+            "/account/api/v3/account/cash-uuid/flows?dateFrom=2026-10-01&dateTo=2026-10-24",
+        ),
+    ],
+)
+async def test_account_movements_use_version_specific_dates(
+    version, account_id, expected_path
+):
+    client = MyInvestorAPIV2Client()
+    data = {"flowList": []}
+    client._get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    result = await client.get_account_movements(
+        account_id, date(2026, 10, 1), date(2026, 10, 24), version=version
+    )
+
+    assert result == data
+    client._get_request.assert_awaited_once_with(expected_path)
+
+
+@pytest.mark.asyncio
+async def test_signed_account_movements_send_signature_header():
+    client = MyInvestorAPIV2Client()
+    client._headers = {"Authorization": "Bearer access"}
+    data = {"flowList": []}
+    client._base_get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    result = await client.get_account_movements(
+        "cash-uuid",
+        date(2026, 4, 25),
+        date(2026, 8, 25),
+        version=3,
+        signature_id=SIGNATURE_REQUEST_ID,
+    )
+
+    assert result == data
+    client._base_get_request.assert_awaited_once_with(
+        "/account/api/v3/account/cash-uuid/flows?dateFrom=2026-04-25&dateTo=2026-08-25",
+        client.BASE_URL,
+        headers={
+            "Authorization": "Bearer access",
+            "x-signature-id": SIGNATURE_REQUEST_ID,
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_inapp_signature_endpoints_unwrap_payload():
+    client = MyInvestorAPIV2Client()
+    started = {"type": "INAPP", "signatureId": SIGNATURE_ID}
+    status = {"status": "COMPLETE", "pendingSignatureMethods": []}
+    client._post_request = AsyncMock(return_value={"payload": {"data": started}})
+    client._get_request = AsyncMock(return_value={"payload": {"data": status}})
+
+    assert await client.start_inapp_signature(SIGNATURE_REQUEST_ID) == started
+    assert await client.get_signature(SIGNATURE_REQUEST_ID) == status
+    client._post_request.assert_awaited_once_with(
+        f"/signature/api/v3/signature/{SIGNATURE_REQUEST_ID}?method=INAPP"
+    )
+    client._get_request.assert_awaited_once_with(
+        f"/signature/api/v3/signature?signatureRequestId={SIGNATURE_REQUEST_ID}"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "filters,expected_query",
+    [
+        ({"status": None}, "&type=ALL"),
+        (
+            {"status": "COMPLETE", "tx_type": "ON_DEMAND", "isin": "US0378331005"},
+            "&type=ON_DEMAND&status=COMPLETE&isin=US0378331005",
+        ),
+    ],
+)
+async def test_stock_orders_use_broker_route(filters, expected_query):
+    client = MyInvestorAPIV2Client()
+    data = [{"id": "stock-order"}]
+    client._get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    result = await client.get_stock_orders(
+        "securities-account", date(2026, 11, 8), date(2026, 11, 17), **filters
+    )
+
+    assert result == data
+    client._get_request.assert_awaited_once_with(
+        "/broker/v2/stock-orders?stockAccountId=securities-account"
+        f"&dateFrom=2026-11-08&dateTo=2026-11-17{expected_query}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_stock_order_details_use_broker_route():
+    client = MyInvestorAPIV2Client()
+    data = {"instrumentIsin": "US0378331005", "executedShares": "2"}
+    client._get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    assert await client.get_stock_order_details("stock-order") == data
+    client._get_request.assert_awaited_once_with("/broker/v2/stock-orders/stock-order")
+
+
+@pytest.mark.asyncio
+async def test_financial_events_unwrap_payload():
+    client = MyInvestorAPIV2Client()
+    data = [{"eventId": "paid-event", "eventType": "DE"}]
+    client._get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    assert await client.get_financial_events("securities-account") == data
+    client._get_request.assert_awaited_once_with(
+        "/broker/v2/financial-events?accountId=securities-account"
+    )
+
+
+@pytest.mark.asyncio
+async def test_financial_event_details_unwrap_payload():
+    client = MyInvestorAPIV2Client()
+    data = {"eventType": "DE", "eventCurrency": "EUR"}
+    client._get_request = AsyncMock(return_value={"payload": {"data": data}})
+
+    assert (
+        await client.get_financial_event_details("securities-account", "paid-event")
+        == data
+    )
+    client._get_request.assert_awaited_once_with(
+        "/broker/v2/financial-events/paid-event?accountId=securities-account"
+    )
+
+
+@pytest.mark.asyncio
+async def test_cards_endpoints_use_cards_prefix():
+    client = MyInvestorAPIV2Client()
+    cards_data = [{"cardId": "36948", "accountId": "326832"}]
+    totals_data = {"disposable": 6000.0, "limit": 6000.0, "consumedMonth": 0.0}
+    client._get_request = AsyncMock(
+        side_effect=[
+            {"payload": {"data": cards_data}},
+            {"payload": {"data": cards_data}},
+            {"payload": {"data": totals_data}},
+        ]
+    )
+
+    assert await client.get_cards() == cards_data
+    assert await client.get_cards(account_id="326832") == cards_data
+    assert await client.get_card_totals("36948") == totals_data
+
+    assert [call.args[0] for call in client._get_request.await_args_list] == [
+        "/cards/api/v1/cards",
+        "/cards/api/v1/cards?accountId=326832",
+        "/cards/api/v1/cards/36948/totals",
+    ]

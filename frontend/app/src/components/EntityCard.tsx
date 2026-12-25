@@ -36,6 +36,7 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog"
 import { useNavigate } from "react-router-dom"
 import { getImageUrl } from "@/services/api"
 import { isAccountScopedEntity } from "@/utils/entityUtils"
+import { getIntegrationName } from "@/lib/integrations"
 
 interface EntityCardProps {
   entity: Entity
@@ -109,7 +110,7 @@ export function EntityCard({
           !integration ||
           integration.status !== ExternalIntegrationStatus.ON
         ) {
-          return integration?.name || requiredId
+          return getIntegrationName(t, requiredId, integration)
         }
         return null
       })
@@ -297,11 +298,13 @@ export function EntityCard({
   const isExternallyProvided =
     entity.origin === EntityOrigin.EXTERNALLY_PROVIDED
   const isLinkingExternal = linkingExternalEntityId === entity.id
-  const providerName =
-    (entity.provider &&
-      externalIntegrations.find(i => i.id === entity.provider)?.name) ||
-    entity.provider ||
-    ""
+  const providerName = getIntegrationName(
+    t,
+    entity.provider ?? "",
+    externalIntegrations.find(
+      integration => integration.id === entity.provider,
+    ),
+  )
 
   // Image source handling (external vs internal)
   const [imageSrc, setImageSrc] = useState<string>(`entities/${entity.id}.png`)
@@ -361,6 +364,7 @@ export function EntityCard({
                   </span>
                   <FeaturesBadge
                     features={entity.features}
+                    transactionKinds={entity.transaction_kinds}
                     nativelySupportedProducts={
                       entity.natively_supported_products
                     }
@@ -406,6 +410,7 @@ export function EntityCard({
             <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-center w-full @xs:w-auto @sm:flex-nowrap @xs:justify-end">
               <FeaturesBadge
                 features={entity.features}
+                transactionKinds={entity.transaction_kinds}
                 nativelySupportedProducts={entity.natively_supported_products}
                 className="hidden sm:inline-flex"
               />
@@ -438,10 +443,10 @@ export function EntityCard({
                         <Button
                           size="sm"
                           className="w-full mt-8"
-                          onClick={() => navigate("/settings?tab=integrations")}
+                          onClick={() => navigate("/entities?tab=providers")}
                         >
                           <Settings className="mr-2 h-3 w-3" />
-                          {t.entities.goToSettings}
+                          {t.entities.goToProviders}
                         </Button>
                       </div>
                     </PopoverContent>

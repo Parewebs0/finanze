@@ -166,7 +166,8 @@ _SCHEMA = """
         id CHAR(36) PRIMARY KEY,
         global_position_id CHAR(36),
         currency CHAR(3),
-        used TEXT
+        used TEXT,
+        type VARCHAR(32)
     );
     CREATE TABLE loan_positions (
         id CHAR(36) PRIMARY KEY,
@@ -194,6 +195,8 @@ _SCHEMA = """
         amount TEXT,
         currency CHAR(3),
         shares TEXT,
+        price TEXT,
+        split_ratio TEXT,
         net_amount TEXT,
         fees TEXT,
         retentions TEXT,

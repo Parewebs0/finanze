@@ -35,10 +35,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Command as CommandPrimitive } from "cmdk"
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/Card"
+import { Card, CardContent } from "@/components/ui/Card"
 import {
   Popover,
   PopoverContent,
@@ -63,17 +60,17 @@ const TAB_KEYS: FundBreakdownType[] = [
 
 const REGION_ICONS: Record<string, LucideIcon> = {
   "Estados Unidos": Flag,
-  "Canadá": Leaf,
+  Canadá: Leaf,
   "Reino Unido": Landmark,
-  "Japón": Cherry,
-  "Iberoamérica": MapPin,
+  Japón: Cherry,
+  Iberoamérica: MapPin,
   "Zona Euro": Coins,
   "Europa (ex-Zona Euro)": MapPin,
   "Europa Emergente": MapPin,
-  "Europa": MapPin,
-  "África": Sun,
+  Europa: MapPin,
+  África: Sun,
   "Oriente Medio": Moon,
-  "Australasia": Palmtree,
+  Australasia: Palmtree,
   "Asia Desarrollada": MapPin,
   "Asia Emergente": MapPin,
   "Mercado Emergente": Globe,
@@ -136,12 +133,10 @@ export function FundsDiversificationPanel({
   result,
 }: FundsDiversificationPanelProps) {
   const { t } = useI18n()
-  const [activeTab, setActiveTab] = useState<FundBreakdownType>(
-    "regional-exposure",
-  )
+  const [activeTab, setActiveTab] =
+    useState<FundBreakdownType>("regional-exposure")
 
-  const activeRows =
-    result.tabs.find(tab => tab.key === activeTab)?.rows ?? []
+  const activeRows = result.tabs.find(tab => tab.key === activeTab)?.rows ?? []
   const hasRows = activeRows.length > 0
 
   const fundSelectorOptions = result.eligibleFunds.map(fund => ({

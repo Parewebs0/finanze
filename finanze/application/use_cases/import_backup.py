@@ -1,6 +1,7 @@
 import hashlib
 import logging
 from datetime import datetime, timedelta
+from typing import Optional
 
 from dateutil.tz import tzlocal
 
@@ -10,6 +11,8 @@ from application.ports.backup_repository import BackupRepository
 from application.ports.cloud_register import CloudRegister
 from application.ports.datasource_backup_port import Backupable
 from application.ports.datasource_initiator import DatasourceInitiator
+from application.ports.error_reporter_port import ErrorReporterPort
+from application.ports.legacy_config_importer import LegacyConfigImporter
 from domain.backup import (
     BackupProcessRequest,
     ImportBackupRequest,
@@ -17,8 +20,10 @@ from domain.backup import (
     BackupDownloadParams,
     BackupInfo,
     BackupSyncResult,
+    BackupTransferPiece,
     FullBackupInfo,
     SyncStatus,
+    is_remote_schema_incompatible,
     BackupInfoParams,
 )
 from domain.cloud_auth import CloudPermission, CloudUserRole
@@ -26,6 +31,7 @@ from domain.exception.exceptions import (
     InvalidBackupCredentials,
     TooManyRequests,
     BackupConflict,
+    UnsupportedBackupVersion,
 )
 from domain.use_cases.import_backup import ImportBackup
 
@@ -44,6 +50,8 @@ class ImportBackupImpl(ImportBackup):
         backup_repository: BackupRepository,
         backup_local_registry: BackupLocalRegistry,
         cloud_register: CloudRegister,
+        legacy_config_importer: Optional[LegacyConfigImporter] = None,
+        error_reporter: Optional[ErrorReporterPort] = None,
     ):
         self._data_initiator = data_initiator
         self._backupable_ports = backupable_ports
@@ -51,6 +59,8 @@ class ImportBackupImpl(ImportBackup):
         self._backup_repository = backup_repository
         self._backup_local_registry = backup_local_registry
         self._cloud_register = cloud_register
+        self._legacy_config_importer = legacy_config_importer
+        self._error_reporter = error_reporter
 
         self._log = logging.getLogger(__name__)
 
@@ -68,6 +78,21 @@ class ImportBackupImpl(ImportBackup):
             await self._backup_repository.get_info(BackupInfoParams(auth=user_auth))
         ).pieces
         self._log.debug("Found %d backup pieces", len(remote_backup_pieces))
+
+        for piece in remote_backup_pieces.values():
+            if piece.type not in request.types:
+                continue
+            backupable = self._backupable_ports.get(piece.type)
+            if backupable is not None and is_remote_schema_incompatible(
+                piece.schema_revision,
+                piece.schema_hash,
+                backupable.get_schema_revision(),
+                backupable.get_schema_hash(),
+            ):
+                raise UnsupportedBackupVersion(
+                    remote_schema_revision=piece.schema_revision,
+                    remote_schema_hash=piece.schema_hash,
+                )
 
         if request.initialize:
             piece_types_to_import = {
@@ -145,53 +170,111 @@ class ImportBackupImpl(ImportBackup):
 
                 piece_types_to_import.add(piece.type)
 
+        download_types = list(piece_types_to_import)
+        import_legacy_config = (
+            self._legacy_config_importer is not None
+            and BackupFileType.DATA in piece_types_to_import
+            and BackupFileType.CONFIG not in piece_types_to_import
+            and BackupFileType.CONFIG in remote_backup_pieces
+        )
+        if import_legacy_config:
+            download_types.append(BackupFileType.CONFIG)
+
         pieces = await self._backup_repository.download(
-            BackupDownloadParams(types=list(piece_types_to_import), auth=user_auth)
+            BackupDownloadParams(types=download_types, auth=user_auth)
         )
 
         imported_backup_infos = []
         affected_pieces = {}
-        for piece in pieces.pieces:
-            backupable = self._backupable_ports.get(piece.type)
+        legacy_config_piece = None
+        initial_user = self._data_initiator.get_user() if request.initialize else None
+        try:
+            for piece in pieces.pieces:
+                if piece.type not in piece_types_to_import:
+                    if import_legacy_config and piece.type == BackupFileType.CONFIG:
+                        legacy_config_piece = piece
+                    continue
 
-            process_request = BackupProcessRequest(
-                protocol=piece.protocol,
-                password=bkg_pass,
-                type=piece.type,
-                payload=piece.payload,
+                backupable = self._backupable_ports.get(piece.type)
+                if is_remote_schema_incompatible(
+                    piece.schema_revision,
+                    piece.schema_hash,
+                    backupable.get_schema_revision(),
+                    backupable.get_schema_hash(),
+                ):
+                    raise UnsupportedBackupVersion(
+                        remote_schema_revision=piece.schema_revision,
+                        remote_schema_hash=piece.schema_hash,
+                    )
+
+                process_request = BackupProcessRequest(
+                    protocol=piece.protocol,
+                    password=bkg_pass,
+                    type=piece.type,
+                    payload=piece.payload,
+                )
+                downloaded_data = await self._backup_processor.decompile(
+                    process_request
+                )
+                user = self._data_initiator.get_user()
+                await backupable.import_data(
+                    downloaded_data.payload,
+                    initialize=request.initialize,
+                    user=user,
+                    password=request.password,
+                )
+
+                # Register the imported backup locally so we know we're in sync
+                backup_info = BackupInfo(
+                    id=piece.id,
+                    protocol=piece.protocol,
+                    date=piece.date,
+                    type=piece.type,
+                    size=piece.size,
+                    schema_revision=piece.schema_revision,
+                    schema_hash=piece.schema_hash,
+                )
+                imported_backup_infos.append(backup_info)
+
+                # Get updated state after import
+                affected_pieces[piece.type] = FullBackupInfo(
+                    local=backup_info,
+                    remote=backup_info,
+                    last_update=piece.date,
+                    has_local_changes=False,
+                    status=SyncStatus.SYNC,
+                )
+
+            if imported_backup_infos:
+                await self._backup_local_registry.insert(imported_backup_infos)
+
+            if legacy_config_piece is not None:
+                await self._import_legacy_config(legacy_config_piece, bkg_pass)
+
+            return BackupSyncResult(pieces=affected_pieces)
+        finally:
+            if request.initialize and self._data_initiator.unlocked:
+                await self._data_initiator.lock()
+                if initial_user is not None:
+                    self._data_initiator.set_user(initial_user)
+
+    async def _import_legacy_config(self, piece: BackupTransferPiece, password: str):
+        try:
+            processed = await self._backup_processor.decompile(
+                BackupProcessRequest(
+                    protocol=piece.protocol,
+                    password=password,
+                    type=piece.type,
+                    payload=piece.payload,
+                )
             )
-            downloaded_data = await self._backup_processor.decompile(process_request)
-            user = self._data_initiator.get_user()
-            await backupable.import_data(
-                downloaded_data.payload,
-                initialize=request.initialize,
-                user=user,
-                password=request.password,
-            )
-
-            # Register the imported backup locally so we know we're in sync
-            backup_info = BackupInfo(
-                id=piece.id,
-                protocol=piece.protocol,
-                date=piece.date,
-                type=piece.type,
-                size=piece.size,
-            )
-            imported_backup_infos.append(backup_info)
-
-            # Get updated state after import
-            affected_pieces[piece.type] = FullBackupInfo(
-                local=backup_info,
-                remote=backup_info,
-                last_update=piece.date,
-                has_local_changes=False,
-                status=SyncStatus.SYNC,
-            )
-
-        if imported_backup_infos:
-            await self._backup_local_registry.insert(imported_backup_infos)
-
-        return BackupSyncResult(pieces=affected_pieces)
+            await self._legacy_config_importer.import_data(processed.payload)
+        except Exception as e:
+            self._log.warning("Could not import legacy config backup piece: %s", e)
+            if self._error_reporter:
+                self._error_reporter.capture_exception(
+                    e, tags={"use_case": "import_backup", "phase": "legacy_config"}
+                )
 
     async def _check_cooldown(self, types: list[BackupFileType], role: CloudUserRole):
         local_backup_registry = (await self._backup_local_registry.get_info()).pieces
@@ -201,8 +284,8 @@ class ImportBackupImpl(ImportBackup):
         cooldown_minutes = self.BACKUP_OPERATION_COOLDOWN_MINUTES.get(
             role, self.BACKUP_OPERATION_COOLDOWN_MINUTES[CloudUserRole.BASIC]
         )
-        now = datetime.now(tzlocal())
         cooldown_delta = timedelta(minutes=cooldown_minutes)
+        now = datetime.now(tzlocal())
 
         for bkg_type, backup_info in local_backup_registry.items():
             if bkg_type not in types:
@@ -213,9 +296,9 @@ class ImportBackupImpl(ImportBackup):
                     (cooldown_delta - time_since_last_operation).total_seconds()
                 )
                 self._log.warning(
-                    "Import operation blocked: last backup was %s seconds ago, cooldown is %s minutes",
+                    "Import operation blocked: last backup was %s seconds ago, cooldown is %s seconds",
                     int(time_since_last_operation.total_seconds()),
-                    cooldown_minutes,
+                    int(cooldown_delta.total_seconds()),
                 )
                 raise TooManyRequests(
                     f"Please wait {remaining_seconds} seconds before performing another backup operation"

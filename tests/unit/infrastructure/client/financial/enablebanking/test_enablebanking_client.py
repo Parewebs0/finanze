@@ -9,6 +9,7 @@ from domain.exception.exceptions import (
     ExternalProviderAppNotLinked,
     IntegrationSetupError,
     IntegrationSetupErrorCode,
+    ProviderRedirectNotAllowed,
     TooManyRequests,
 )
 from infrastructure.client.financial.enablebanking.enablebanking_client import (
@@ -176,7 +177,46 @@ class TestRequests:
         assert body["redirect_url"] == EnableBankingClient.REDIRECT_URL
         assert body["aspsp"] == {"name": "Bank", "country": "ES"}
         assert body["state"] == "state-1"
-        assert body["access"] == {"valid_until": "2024-01-01T00:00:00+00:00"}
+        assert body["access"] == {
+            "valid_until": "2024-01-01T00:00:00+00:00",
+            "balances": True,
+            "transactions": True,
+        }
+        assert body["psu_type"] == "personal"
+
+    @pytest.mark.asyncio
+    async def test_start_auth_sends_requested_psu_type(self, rsa_private_key_pem):
+        client = _make_client(
+            FakeResponse(json_data={"url": "https://x", "authorization_id": "auth-1"}),
+            rsa_private_key_pem,
+        )
+
+        await client.start_auth(
+            "Bank", "ES", "state-1", "2024-01-01T00:00:00+00:00", psu_type="business"
+        )
+
+        body = client._session.request.call_args.kwargs["json"]
+        assert body["psu_type"] == "business"
+
+    @pytest.mark.asyncio
+    async def test_get_account_transactions_requests_booked_page(
+        self, rsa_private_key_pem
+    ):
+        client = _make_client(
+            FakeResponse(json_data={"transactions": [], "continuation_key": None}),
+            rsa_private_key_pem,
+        )
+
+        await client.get_account_transactions("acc-1", "2024-01-01", "next-key")
+
+        call = client._session.request.call_args
+        assert call.args[0] == "GET"
+        assert call.args[1].endswith("/accounts/acc-1/transactions")
+        assert call.kwargs["params"] == {
+            "date_from": "2024-01-01",
+            "transaction_status": "BOOK",
+            "continuation_key": "next-key",
+        }
 
     @pytest.mark.asyncio
     async def test_create_session(self, rsa_private_key_pem):
@@ -202,3 +242,18 @@ class TestRequests:
 
         with pytest.raises(TooManyRequests):
             await client.get_account_balances("acc-1")
+
+
+@pytest.mark.asyncio
+async def test_start_auth_reports_a_redirect_url_missing_in_the_application(
+    rsa_private_key_pem,
+):
+    response = FakeResponse(
+        ok=False,
+        status=400,
+        text_data='{"code":400,"error":"REDIRECT_URI_NOT_ALLOWED"}',
+    )
+    client = _make_client(response, rsa_private_key_pem)
+    with pytest.raises(ProviderRedirectNotAllowed) as error:
+        await client.start_auth("Banco Santander", "ES", "state", "2026-12-31")
+    assert error.value.redirect_url == EnableBankingClient.REDIRECT_URL

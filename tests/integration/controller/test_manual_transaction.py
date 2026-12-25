@@ -8,7 +8,14 @@ from dateutil.tz import tzlocal
 from domain.dezimal import Dezimal
 from domain.entity import Entity, EntityOrigin, EntityType
 from domain.fetch_record import DataSource
-from domain.global_position import ProductType
+from domain.global_position import (
+    Account,
+    Accounts,
+    AccountType,
+    GlobalPosition,
+    ProductType,
+)
+from domain.labeling import LabelingTrigger
 from domain.transactions import (
     AccountTx,
     CryptoCurrencyTx,
@@ -270,6 +277,59 @@ class TestAddAccountTransactionAndRead:
         assert tx.interest_rate == Dezimal("3.5")
         assert tx.avg_balance == Dezimal("50000")
 
+    @pytest.mark.asyncio
+    async def test_add_account_tx_with_iban(
+        self, client, entity_port, transaction_port, virtual_import_registry
+    ):
+        entity_port.get_by_id = AsyncMock(return_value=_make_entity())
+        virtual_import_registry.get_last_import_records = AsyncMock(return_value=[])
+
+        response = await client.post(
+            ADD_TX_URL, json=_account_tx_payload(iban="es76 2100 0000 0001")
+        )
+        assert response.status_code == 204
+        assert transaction_port.save.await_args[0][0].account[0].iban == (
+            "ES76210000000001"
+        )
+
+        response = await client.post(
+            ADD_TX_URL, json=_account_tx_payload(iban="ES76/2100")
+        )
+        assert response.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_add_account_tx_external_labeling_flag(
+        self,
+        client,
+        entity_port,
+        virtual_import_registry,
+        transaction_labeler,
+    ):
+        entity_port.get_by_id = AsyncMock(return_value=_make_entity())
+        virtual_import_registry.get_last_import_records = AsyncMock(return_value=[])
+
+        response = await client.post(
+            ADD_TX_URL, json=_account_tx_payload(external_labeling=False)
+        )
+        assert response.status_code == 204
+        transaction_labeler.classify.assert_awaited_once()
+        transaction_labeler.classify_external.assert_not_awaited()
+
+        response = await client.post(
+            ADD_TX_URL, json=_account_tx_payload(external_labeling=True)
+        )
+        assert response.status_code == 204
+        transaction_labeler.classify_external.assert_awaited_once()
+        assert (
+            transaction_labeler.classify_external.await_args[0][1]
+            == LabelingTrigger.MANUAL
+        )
+
+        response = await client.post(
+            ADD_TX_URL, json=_account_tx_payload(external_labeling="yes")
+        )
+        assert response.status_code == 400
+
 
 class TestAddStockTransactionAndRead:
     @pytest.mark.asyncio
@@ -514,6 +574,45 @@ class TestUpdateManualTransactionAndRead:
         assert txs[0]["name"] == "Updated Salary"
         assert txs[0]["amount"] == 3000.0
         assert txs[0]["source"] == "MANUAL"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "external_labeling, expected_trigger",
+        [(None, LabelingTrigger.AUTO), (True, LabelingTrigger.MANUAL), (False, None)],
+    )
+    async def test_update_account_tx_external_labeling_flag(
+        self,
+        client,
+        entity_port,
+        transaction_port,
+        virtual_import_registry,
+        transaction_labeler,
+        external_labeling,
+        expected_trigger,
+    ):
+        tx_id = uuid.uuid4()
+        existing_tx = MagicMock()
+        existing_tx.id = tx_id
+        existing_tx.source = DataSource.MANUAL
+        existing_tx.entity = _make_entity()
+        existing_tx.product_type = ProductType.ACCOUNT
+        transaction_port.get_by_id = AsyncMock(return_value=existing_tx)
+        entity_port.get_by_id = AsyncMock(return_value=_make_entity())
+        virtual_import_registry.get_last_import_records = AsyncMock(return_value=[])
+
+        payload = _account_tx_payload()
+        if external_labeling is not None:
+            payload["external_labeling"] = external_labeling
+        response = await client.put(f"{ADD_TX_URL}/{tx_id}", json=payload)
+        assert response.status_code == 204
+
+        if expected_trigger is None:
+            transaction_labeler.classify_external.assert_not_awaited()
+        else:
+            transaction_labeler.classify_external.assert_awaited_once()
+            selection, trigger = transaction_labeler.classify_external.await_args[0]
+            assert selection.ids == [tx_id]
+            assert trigger == expected_trigger
 
     @pytest.mark.asyncio
     async def test_update_stock_tx_success(
@@ -877,4 +976,128 @@ class TestAddManualTransactionBatch:
         assert response.status_code == 404
         body = await response.get_json()
         assert body["code"] == "ENTITY_NOT_FOUND"
+        transaction_port.save.assert_not_awaited()
+
+
+class TestAddManualTransactionBalanceUpdate:
+    @staticmethod
+    def _manual_account(total=Dezimal("1000"), currency="EUR"):
+        return Account(
+            id=uuid.uuid4(),
+            total=total,
+            currency=currency,
+            type=AccountType.CHECKING,
+            name="Manual Checking",
+            iban="ES0000000000000000001234",
+            source=DataSource.MANUAL,
+        )
+
+    @pytest.mark.asyncio
+    async def test_inflow_updates_manual_account_balance(
+        self,
+        client,
+        entity_port,
+        transaction_port,
+        position_port,
+        virtual_import_registry,
+    ):
+        entity = _make_entity()
+        account = self._manual_account(total=Dezimal("1000"))
+        position = GlobalPosition(
+            id=uuid.uuid4(),
+            entity=entity,
+            products={ProductType.ACCOUNT: Accounts(entries=[account])},
+        )
+        entity_port.get_by_id = AsyncMock(return_value=entity)
+        position_port.get_last_grouped_by_entity = AsyncMock(
+            return_value={entity: position}
+        )
+        virtual_import_registry.get_last_import_records = AsyncMock(return_value=[])
+
+        payload = _account_tx_payload(
+            type="INFLOW",
+            amount="250.00",
+            fees="2.50",
+            balance_account_id=str(account.id),
+        )
+        response = await client.post(ADD_TX_URL, json=payload)
+        assert response.status_code == 204
+        assert account.total == Dezimal("1247.50")
+        transaction_port.save.assert_awaited_once()
+        position_port.save.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_fee_subtracts_amount_once(
+        self,
+        client,
+        entity_port,
+        transaction_port,
+        position_port,
+        virtual_import_registry,
+    ):
+        entity = _make_entity()
+        account = self._manual_account(total=Dezimal("1000"))
+        position = GlobalPosition(
+            id=uuid.uuid4(),
+            entity=entity,
+            products={ProductType.ACCOUNT: Accounts(entries=[account])},
+        )
+        entity_port.get_by_id = AsyncMock(return_value=entity)
+        position_port.get_last_grouped_by_entity = AsyncMock(
+            return_value={entity: position}
+        )
+        virtual_import_registry.get_last_import_records = AsyncMock(return_value=[])
+
+        payload = _account_tx_payload(
+            type="FEE",
+            amount="15.00",
+            fees="15.00",
+            balance_account_id=str(account.id),
+        )
+        response = await client.post(ADD_TX_URL, json=payload)
+        assert response.status_code == 204
+        assert account.total == Dezimal("985.00")
+        transaction_port.save.assert_awaited_once()
+        position_port.save.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_unknown_account_returns_404_and_saves_nothing(
+        self, client, entity_port, transaction_port, position_port
+    ):
+        entity_port.get_by_id = AsyncMock(return_value=_make_entity())
+        position_port.get_last_grouped_by_entity = AsyncMock(return_value={})
+
+        payload = _account_tx_payload(
+            type="OUTFLOW",
+            amount="50.00",
+            balance_account_id=str(uuid.uuid4()),
+        )
+        response = await client.post(ADD_TX_URL, json=payload)
+        assert response.status_code == 404
+        body = await response.get_json()
+        assert body["code"] == "NOT_FOUND"
+        transaction_port.save.assert_not_awaited()
+        position_port.save.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_non_account_tx_with_balance_account_returns_400(
+        self, client, entity_port, transaction_port, position_port
+    ):
+        entity_port.get_by_id = AsyncMock(return_value=_make_entity())
+
+        payload = _stock_tx_payload(balance_account_id=str(uuid.uuid4()))
+        response = await client.post(ADD_TX_URL, json=payload)
+        assert response.status_code == 400
+        body = await response.get_json()
+        assert body["code"] == "INVALID_REQUEST"
+        transaction_port.save.assert_not_awaited()
+        position_port.save.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_invalid_balance_account_uuid_returns_400(
+        self, client, transaction_port
+    ):
+        payload = _account_tx_payload(type="INFLOW", balance_account_id="not-a-uuid")
+        response = await client.post(ADD_TX_URL, json=payload)
+        assert response.status_code == 400
         transaction_port.save.assert_not_awaited()

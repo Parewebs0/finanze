@@ -1,3 +1,8 @@
+import base64
+import hashlib
+import json
+from functools import lru_cache
+
 from infrastructure.repository.db.versions.v0.v00.v0_genesis import V0Genesis
 from infrastructure.repository.db.versions.v0.v01.v011_0 import V0110
 from infrastructure.repository.db.versions.v0.v02.v020_0_crypto import V0200Crypto
@@ -200,6 +205,57 @@ from infrastructure.repository.db.versions.v0.v10.v0100_7_trading212 import (
 from infrastructure.repository.db.versions.v0.v10.v0101_0_fetch_pointers import (
     V01010FetchPointers,
 )
+from infrastructure.repository.db.versions.v0.v10.v0101_1_transaction_split_ratio import (
+    V01011TransactionSplitRatio,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_0_account_tx_labeling import (
+    V01100AccountTxLabeling,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_1_openai_integration import (
+    V01101OpenAIIntegration,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_2_ignored_recurring_movements import (
+    V01102IgnoredRecurringMovements,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_3_periodic_flow_budget_label import (
+    V01103PeriodicFlowBudgetLabel,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_4_settings import (
+    V01104Settings,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_5_mcp_config import (
+    V01105McpConfig,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_6_local_ai_integrations import (
+    V01106LocalAIIntegrations,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_7_mcp_tool_categories import (
+    V01107McpToolCategories,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_8_custom_ai_integration_name import (
+    V01108CustomAIIntegrationName,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_9_split_cache_coverage import (
+    V01109SplitCacheCoverage,
+)
+from infrastructure.repository.db.versions.v0.v11.v0110_10_clear_unlinked_external_txs import (
+    V011010ClearUnlinkedExternalTxs,
+)
+from infrastructure.repository.db.versions.v0.v12.v0120_0_github_copilot_integration import (
+    V01200GitHubCopilotIntegration,
+)
+from infrastructure.repository.db.versions.v0.v12.v0120_1_claude_agent_integration import (
+    V01201ClaudeAgentIntegration,
+)
+from infrastructure.repository.db.versions.v0.v12.v0120_2_chatgpt_integration import (
+    V01202ChatGPTIntegration,
+)
+from infrastructure.repository.db.versions.v0.v12.v0120_3_labeling_rule_multi_conditions import (
+    V01203LabelingRuleMultiConditions,
+)
+from infrastructure.repository.db.versions.v0.v12.v0120_4_ai_settings import (
+    V01204AISettings,
+)
 
 versions = [
     V0Genesis(),
@@ -280,4 +336,45 @@ versions = [
     V01006ClearInstrumentNegativeCache(),
     V01007Trading212(),
     V01010FetchPointers(),
+    V01011TransactionSplitRatio(),
+    V01100AccountTxLabeling(),
+    V01101OpenAIIntegration(),
+    V01102IgnoredRecurringMovements(),
+    V01103PeriodicFlowBudgetLabel(),
+    V01104Settings(),
+    V01105McpConfig(),
+    V01106LocalAIIntegrations(),
+    V01107McpToolCategories(),
+    V01108CustomAIIntegrationName(),
+    V01109SplitCacheCoverage(),
+    V011010ClearUnlinkedExternalTxs(),
+    V01200GitHubCopilotIntegration(),
+    V01201ClaudeAgentIntegration(),
+    V01202ChatGPTIntegration(),
+    V01203LabelingRuleMultiConditions(),
+    V01204AISettings(),
 ]
+
+
+def get_schema_revision() -> int:
+    return len(versions)
+
+
+def compute_schema_hash(names: list[str]) -> str:
+    canonical = json.dumps(
+        sorted(names), ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    return (
+        base64.urlsafe_b64encode(hashlib.sha256(canonical).digest())
+        .decode("ascii")
+        .rstrip("=")
+    )
+
+
+@lru_cache(maxsize=1)
+def _cached_registry_hash(names: tuple[str, ...]) -> str:
+    return compute_schema_hash(list(names))
+
+
+def get_schema_hash() -> str:
+    return _cached_registry_hash(tuple(m.name for m in versions))

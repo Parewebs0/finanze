@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Navigate, useSearchParams } from "react-router-dom"
 import { useI18n, type Locale } from "@/i18n"
 import {
   Card,
@@ -28,17 +28,21 @@ import {
   Languages,
   Palette,
   Fingerprint,
+  Bot,
 } from "lucide-react"
-import { useAppContext } from "@/context/AppContext"
+import { useAppContext, type SettingsKey } from "@/context/AppContext"
 import { useTheme } from "@/context/ThemeContext"
 import { useBackupAlert } from "@/context/BackupAlertContext"
 import { useCloud } from "@/context/CloudContext"
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner"
 import { CloudRole, FFStatus } from "@/types"
 import { AdvancedSettingsForm } from "@/components/ui/AdvancedSettingsForm"
-import { IntegrationsTab } from "@/components/settings/IntegrationsTab"
 import { GeneralTab } from "@/components/settings/GeneralTab"
 import { CloudTab } from "@/components/settings/CloudTab"
+import { McpTab } from "@/components/settings/McpTab"
+import { AIModelsCard } from "@/components/ai/AIModelsCard"
+import { AI_SETTINGS_TAB } from "@/components/ai/TaskAIProviders"
+import { BottomNavCard } from "@/components/settings/BottomNavCard"
 import { isNativeMobile } from "@/lib/platform"
 import {
   checkBiometricAvailability,
@@ -50,7 +54,21 @@ import { cn } from "@/lib/utils"
 import { useDataDisplayMode } from "@/context/DataDisplayModeContext"
 import { DataDisplayMode } from "@/types"
 
-const APPLICATION_LOCALES: Locale[] = ["en-US", "es-ES", "it-IT"]
+const APPLICATION_LOCALES: Locale[] = [
+  "en-US",
+  "es-ES",
+  "it-IT",
+  "de-DE",
+  "pt-PT",
+  "fr-FR",
+]
+const LEGACY_MCP_TAB = "mcp"
+const GENERAL_TAB_SETTINGS: SettingsKey[] = ["general", "data", "assets"]
+const TAB_GRID_COLS: Record<number, string> = {
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-4",
+}
 
 export default function SettingsPage() {
   const { t, locale, changeLocale } = useI18n()
@@ -67,9 +85,10 @@ export default function SettingsPage() {
   const { alertColor } = useBackupAlert()
   const { mode: dataDisplayMode, setMode: setDataDisplayMode } =
     useDataDisplayMode()
-  const [activeTab, setActiveTab] = useState(
-    searchParams.get("tab") || "general",
-  )
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = searchParams.get("tab") || "general"
+    return tab === LEGACY_MCP_TAB ? AI_SETTINGS_TAB : tab
+  })
   const [biometricAvailability, setBiometricAvailability] =
     useState<BiometricAvailability | null>(null)
   const [hasStoredBiometricCredentials, setHasStoredBiometricCredentials] =
@@ -78,6 +97,8 @@ export default function SettingsPage() {
     useState(false)
 
   const isCloudEnabled = featureFlags.CLOUD === FFStatus.ON
+  const isMcpAvailable = !isNativeMobile()
+  const tabCount = 3 + Number(isCloudEnabled)
 
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
@@ -93,7 +114,7 @@ export default function SettingsPage() {
   }))
 
   useEffect(() => {
-    fetchSettings()
+    fetchSettings(GENERAL_TAB_SETTINGS)
     fetchExternalIntegrations()
   }, [])
 
@@ -145,6 +166,12 @@ export default function SettingsPage() {
     }))
   }
 
+  if (searchParams.get("tab") === "integrations") {
+    const providerParams = new URLSearchParams(searchParams)
+    providerParams.set("tab", "providers")
+    return <Navigate to={`/entities?${providerParams.toString()}`} replace />
+  }
+
   if (isLoadingSettings) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -167,7 +194,7 @@ export default function SettingsPage() {
       >
         <div className="flex justify-center w-full">
           <TabsList
-            className={`grid w-full max-w-[800px] h-auto min-h-[3rem] ${isCloudEnabled ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}
+            className={`grid w-full max-w-[800px] h-auto min-h-[3rem] grid-cols-2 ${TAB_GRID_COLS[tabCount]}`}
           >
             <TabsTrigger
               value="general"
@@ -213,10 +240,13 @@ export default function SettingsPage() {
               {t.settings.application}
             </TabsTrigger>
             <TabsTrigger
-              value="integrations"
-              className="text-xs sm:text-sm px-1 sm:px-2 py-2 whitespace-normal text-center leading-tight min-h-[2.5rem] flex items-center justify-center"
+              value={AI_SETTINGS_TAB}
+              className="text-xs sm:text-sm px-1 sm:px-2 py-2 whitespace-normal text-center leading-tight min-h-[2.5rem] flex items-center justify-center gap-1"
             >
-              {t.settings.integrations}
+              <Bot className="h-4 w-4 shrink-0" />
+              {isMcpAvailable
+                ? t.settings.aiTab.title
+                : t.settings.aiTab.titleNoMcp}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -383,6 +413,8 @@ export default function SettingsPage() {
                 </CardContent>
               </Card>
 
+              <BottomNavCard />
+
               {isNativeMobile() && (
                 <Card className="-mx-6 md:mx-0 rounded-none md:rounded-lg border-x-0 md:border-x">
                   <CardHeader>
@@ -491,8 +523,9 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
-        <TabsContent value="integrations" className="space-y-4 mt-4">
-          <IntegrationsTab />
+        <TabsContent value={AI_SETTINGS_TAB} className="space-y-4 mt-4">
+          <AIModelsCard />
+          {isMcpAvailable && <McpTab />}
         </TabsContent>
       </Tabs>
     </div>

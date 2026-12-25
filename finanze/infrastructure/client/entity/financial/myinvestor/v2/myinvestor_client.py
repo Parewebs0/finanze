@@ -131,7 +131,7 @@ class MyInvestorAPIV2Client:
             "Mozilla/5.0 (Linux; Android 11; moto g(20)) AppleWebKit/537.36 (KHTML, like Gecko) "
             "Chrome/95.0.4638.74 Mobile Safari/537.36"
         )
-        self._headers["x-myinvestor-app"] = "version=3.125.0,platform=web"
+        self._headers["x-myinvestor-app"] = "version=3.135.1,platform=web"
 
         device_id = self._resolve_device_id(session, process_id, code, captcha_token)
         self._headers["x-device-id"] = device_id
@@ -481,10 +481,12 @@ class MyInvestorAPIV2Client:
         amount_to: Optional[float] = None,
         flow_type: Optional[str] = None,
         version: int = 2,
+        signature_id: Optional[str] = None,
     ):
-        to_date_str = date.strftime(to_date or date.today(), GET_DATE_FORMAT)
+        date_format = GET_DATE_FORMAT if version == 2 else DATE_FORMAT
+        to_date_str = date.strftime(to_date or date.today(), date_format)
         from_date_str = date.strftime(
-            from_date or (date.today() - relativedelta(months=1)), GET_DATE_FORMAT
+            from_date or (date.today() - relativedelta(months=1)), date_format
         )
 
         base_path = (
@@ -507,7 +509,29 @@ class MyInvestorAPIV2Client:
         if flow_type:
             path += f"&flowType={flow_type}"  # IN, OUT
 
-        return (await self._get_request(path))["payload"]["data"]
+        if signature_id:
+            response = await self._base_get_request(
+                path,
+                self.BASE_URL,
+                headers={**self._headers, "x-signature-id": signature_id},
+            )
+        else:
+            response = await self._get_request(path)
+        return response["payload"]["data"]
+
+    async def start_inapp_signature(self, signature_request_id: str) -> dict:
+        return (
+            await self._post_request(
+                f"/signature/api/v3/signature/{signature_request_id}?method=INAPP"
+            )
+        )["payload"]["data"]
+
+    async def get_signature(self, signature_request_id: str) -> dict:
+        return (
+            await self._get_request(
+                f"/signature/api/v3/signature?signatureRequestId={signature_request_id}"
+            )
+        )["payload"]["data"]
 
     @cached(cache=Cache.MEMORY, ttl=120)
     async def get_security_accounts(self):
@@ -519,12 +543,12 @@ class MyInvestorAPIV2Client:
 
     async def get_cards(self, account_id=None):
         params = f"?accountId={account_id}" if account_id else ""
-        return (await self._get_request(f"/ms-cards/api/v1/cards{params}"))["payload"][
+        return (await self._get_request(f"/cards/api/v1/cards{params}"))["payload"][
             "data"
         ]
 
     async def get_card_totals(self, card_id):
-        return (await self._get_request(f"/ms-cards/api/v1/cards/{card_id}/totals"))[
+        return (await self._get_request(f"/cards/api/v1/cards/{card_id}/totals"))[
             "payload"
         ]["data"]
 
@@ -550,7 +574,7 @@ class MyInvestorAPIV2Client:
             from_date or (date.today().replace(month=1, day=1)), DATE_FORMAT
         )
 
-        path = f"/ms-broker/v2/stock-orders?stockAccountId={securities_account_id}&dateFrom={from_date}&dateTo={to_date}"
+        path = f"/broker/v2/stock-orders?stockAccountId={securities_account_id}&dateFrom={from_date}&dateTo={to_date}"
 
         if tx_type:
             path += f"&type={tx_type}"  # RECURRENT ON_DEMAND ALL
@@ -564,9 +588,25 @@ class MyInvestorAPIV2Client:
         return (await self._get_request(path))["payload"]["data"]
 
     async def get_stock_order_details(self, order_id: str):
-        return (await self._get_request(f"/ms-broker/v2/stock-orders/{order_id}"))[
+        return (await self._get_request(f"/broker/v2/stock-orders/{order_id}"))[
             "payload"
         ]["data"]
+
+    async def get_financial_events(self, securities_account_id: str):
+        return (
+            await self._get_request(
+                f"/broker/v2/financial-events?accountId={securities_account_id}"
+            )
+        )["payload"]["data"]
+
+    async def get_financial_event_details(
+        self, securities_account_id: str, event_id: str
+    ):
+        return (
+            await self._get_request(
+                f"/broker/v2/financial-events/{event_id}?accountId={securities_account_id}"
+            )
+        )["payload"]["data"]
 
     async def get_fund_orders(
         self,

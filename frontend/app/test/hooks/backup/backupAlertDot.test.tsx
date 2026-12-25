@@ -10,6 +10,7 @@ import {
 import { BackupAlertSync } from "@/components/BackupAlertSync"
 import { BackupStatusPopover } from "@/components/layout/BackupStatusPopover"
 import { FloatingBottomNav } from "@/components/layout/FloatingBottomNav"
+import { BottomNavProvider } from "@/context/BottomNavContext"
 import {
   useBackupStatus,
   resetBackupStatusCache,
@@ -146,7 +147,9 @@ function PopoverWithSync() {
 function Wrapper({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
-      <BackupAlertProvider>{children}</BackupAlertProvider>
+      <BackupAlertProvider>
+        <BottomNavProvider>{children}</BottomNavProvider>
+      </BackupAlertProvider>
     </I18nProvider>
   )
 }
@@ -175,48 +178,54 @@ describe("alert color from backup status", () => {
     {
       name: "CONFLICT → red",
       data: SyncStatus.CONFLICT,
-      config: SyncStatus.SYNC,
       mode: BackupMode.AUTO,
       expected: "red",
     },
     {
+      name: "OUTDATED_APP (AUTO) → red",
+      data: SyncStatus.OUTDATED_APP,
+      mode: BackupMode.AUTO,
+      expected: "red",
+    },
+    {
+      name: "OUTDATED_APP (MANUAL) → red",
+      data: SyncStatus.OUTDATED_APP,
+      mode: BackupMode.MANUAL,
+      expected: "red",
+    },
+    {
       name: "MANUAL + OUTDATED → orange",
-      data: SyncStatus.SYNC,
-      config: SyncStatus.OUTDATED,
+      data: SyncStatus.OUTDATED,
       mode: BackupMode.MANUAL,
       expected: "orange",
     },
     {
       name: "AUTO + OUTDATED → none",
-      data: SyncStatus.SYNC,
-      config: SyncStatus.OUTDATED,
+      data: SyncStatus.OUTDATED,
       mode: BackupMode.AUTO,
       expected: "none",
     },
     {
       name: "SYNC → none",
       data: SyncStatus.SYNC,
-      config: SyncStatus.SYNC,
       mode: BackupMode.AUTO,
       expected: "none",
     },
     {
       name: "PENDING → none",
       data: SyncStatus.PENDING,
-      config: SyncStatus.SYNC,
       mode: BackupMode.MANUAL,
       expected: "none",
     },
     {
       name: "MISSING → none",
       data: SyncStatus.MISSING,
-      config: SyncStatus.MISSING,
       mode: BackupMode.AUTO,
       expected: "none",
     },
-  ])("$name", async ({ data, config, mode, expected }) => {
+  ])("$name", async ({ data, mode, expected }) => {
     currentBackupMode = mode
-    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(data, config))
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(data))
 
     render(<AlertSyncWithReader />, { wrapper: Wrapper })
 
@@ -227,9 +236,7 @@ describe("alert color from backup status", () => {
 
   it("credentials mismatch → dark-red", async () => {
     currentBackupMode = BackupMode.MANUAL
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.CONFLICT, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.CONFLICT))
     mockUploadBackup.mockRejectedValue(
       new ApiErrorException("INVALID_BACKUP_CREDENTIALS"),
     )
@@ -252,8 +259,20 @@ describe("alert color from backup status", () => {
 
 describe("FloatingBottomNav alert dot", () => {
   it("shows red dot on More button when CONFLICT", async () => {
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.CONFLICT))
+
+    render(<FloatingNavWithSync />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      const moreButton = screen.getByLabelText("More")
+      const dot = moreButton.querySelector(".rounded-full.bg-red-500")
+      expect(dot).toBeInTheDocument()
+    })
+  })
+
+  it("shows red dot on More button when OUTDATED_APP", async () => {
     mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.CONFLICT, SyncStatus.SYNC),
+      buildBackupsInfo(SyncStatus.OUTDATED_APP),
     )
 
     render(<FloatingNavWithSync />, { wrapper: Wrapper })
@@ -267,9 +286,7 @@ describe("FloatingBottomNav alert dot", () => {
 
   it("shows amber dot on More button when MANUAL + OUTDATED", async () => {
     currentBackupMode = BackupMode.MANUAL
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.SYNC, SyncStatus.OUTDATED),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.OUTDATED))
 
     render(<FloatingNavWithSync />, { wrapper: Wrapper })
 
@@ -281,9 +298,7 @@ describe("FloatingBottomNav alert dot", () => {
   })
 
   it("shows no dot on More button when SYNC", async () => {
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.SYNC, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.SYNC))
 
     render(<FloatingNavWithSync />, { wrapper: Wrapper })
 
@@ -298,9 +313,7 @@ describe("FloatingBottomNav alert dot", () => {
 
   it("shows dark-red dot on More button when credentials mismatch", async () => {
     currentBackupMode = BackupMode.MANUAL
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.CONFLICT, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.CONFLICT))
     mockUploadBackup.mockRejectedValue(
       new ApiErrorException("INVALID_BACKUP_CREDENTIALS"),
     )
@@ -331,8 +344,20 @@ describe("FloatingBottomNav alert dot", () => {
 
 describe("BackupStatusPopover trigger dot", () => {
   it("shows red dot when CONFLICT", async () => {
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.CONFLICT))
+
+    render(<PopoverWithSync />, { wrapper: Wrapper })
+
+    await waitFor(() => {
+      const trigger = screen.getByLabelText("Backup")
+      const dot = trigger.querySelector(".rounded-full.bg-red-500")
+      expect(dot).toBeInTheDocument()
+    })
+  })
+
+  it("shows red dot when OUTDATED_APP", async () => {
     mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.CONFLICT, SyncStatus.SYNC),
+      buildBackupsInfo(SyncStatus.OUTDATED_APP),
     )
 
     render(<PopoverWithSync />, { wrapper: Wrapper })
@@ -345,9 +370,7 @@ describe("BackupStatusPopover trigger dot", () => {
   })
 
   it("shows foreground dot when PENDING", async () => {
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.PENDING, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.PENDING))
 
     render(<PopoverWithSync />, { wrapper: Wrapper })
 
@@ -359,9 +382,7 @@ describe("BackupStatusPopover trigger dot", () => {
   })
 
   it("shows amber dot when OUTDATED", async () => {
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.SYNC, SyncStatus.OUTDATED),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.OUTDATED))
 
     render(<PopoverWithSync />, { wrapper: Wrapper })
 
@@ -374,9 +395,7 @@ describe("BackupStatusPopover trigger dot", () => {
 
   it("shows dark-red dot when credentials mismatch", async () => {
     currentBackupMode = BackupMode.MANUAL
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.CONFLICT, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.CONFLICT))
     mockUploadBackup.mockRejectedValue(
       new ApiErrorException("INVALID_BACKUP_CREDENTIALS"),
     )
@@ -403,9 +422,7 @@ describe("BackupStatusPopover trigger dot", () => {
   })
 
   it("shows no dot when SYNC", async () => {
-    mockGetBackupsInfo.mockResolvedValue(
-      buildBackupsInfo(SyncStatus.SYNC, SyncStatus.SYNC),
-    )
+    mockGetBackupsInfo.mockResolvedValue(buildBackupsInfo(SyncStatus.SYNC))
 
     render(<PopoverWithSync />, { wrapper: Wrapper })
 

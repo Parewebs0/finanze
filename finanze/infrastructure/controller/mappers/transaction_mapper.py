@@ -8,6 +8,7 @@ from domain.entity import Entity, EntityOrigin, EntityType
 from domain.fetch_record import DataSource
 from domain.global_position import ProductType
 from domain.transactions import (
+    MAX_COUNTERPARTY_LENGTH,
     AccountTx,
     AddManualTransactionRequest,
     BaseTx,
@@ -16,9 +17,14 @@ from domain.transactions import (
     FactoringTx,
     FundPortfolioTx,
     FundTx,
+    LabelOrigin,
     RealEstateCFTx,
     StockTx,
+    TxLabel,
     TxType,
+    UpdateManualTransactionRequest,
+    is_valid_iban_format,
+    normalize_iban,
 )
 
 
@@ -29,7 +35,26 @@ def _parse_datetime(value: str) -> datetime:
     return dt
 
 
+def _parse_manual_labels(body: dict) -> Optional[list[TxLabel]]:
+    raw_labels = body.get("labels")
+    if raw_labels is None:
+        return None
+    if not isinstance(raw_labels, list):
+        raise ValueError("labels must be a list of label IDs")
+    label_ids = list(dict.fromkeys(UUID(str(label_id)) for label_id in raw_labels))
+    return [
+        TxLabel(label_id=label_id, origin=LabelOrigin.MANUAL) for label_id in label_ids
+    ]
+
+
 def _build_account(body: dict, base_kwargs: dict, tx_id: Optional[UUID]) -> BaseTx:
+    counterparty = (body.get("counterparty") or "").strip() or None
+    if counterparty and len(counterparty) > MAX_COUNTERPARTY_LENGTH:
+        raise ValueError("Counterparty is too long")
+    iban = normalize_iban(body.get("iban"))
+    if iban and not is_valid_iban_format(iban):
+        raise ValueError("Invalid IBAN")
+    labels = _parse_manual_labels(body)
     return AccountTx(
         id=tx_id,
         fees=Dezimal(body.get("fees", 0)),
@@ -41,6 +66,10 @@ def _build_account(body: dict, base_kwargs: dict, tx_id: Optional[UUID]) -> Base
         if body.get("avg_balance") is not None
         else None,
         net_amount=None,
+        counterparty=counterparty,
+        iban=iban,
+        labels=labels,
+        labels_locked=bool(labels),
         **base_kwargs,
     )
 
@@ -51,44 +80,106 @@ def _require(body: dict, product_label: str, required: list[str]):
         raise ValueError(f"Missing fields for {product_label}: {', '.join(missing)}")
 
 
+def _split_decimal(body: dict, field: str, default: Optional[str] = None):
+    value = body.get(field)
+    if value in (None, ""):
+        return Dezimal(default) if default is not None else None
+    try:
+        return Dezimal(value)
+    except Exception as e:
+        raise ValueError(f"Invalid {field}: {e}") from e
+
+
+def _split_fields(body: dict, base_kwargs: dict) -> dict:
+    _require(body, "SPLIT", ["split_ratio"])
+    if base_kwargs["amount"] < 0:
+        raise ValueError("SPLIT amount cannot be negative")
+
+    ratio = _split_decimal(body, "split_ratio")
+    if not ratio.val.is_finite() or ratio <= 0:
+        raise ValueError("SPLIT ratio must be greater than zero")
+
+    price = _split_decimal(body, "price", "0")
+    fees = _split_decimal(body, "fees", "0")
+    retentions = _split_decimal(body, "retentions", "0")
+    shares = _split_decimal(body, "shares")
+    if price < 0 or fees < 0 or retentions < 0 or (shares is not None and shares < 0):
+        raise ValueError("SPLIT price, shares, fees, and retentions cannot be negative")
+    if base_kwargs["amount"] > 0 and price <= 0:
+        raise ValueError(
+            "SPLIT price must be greater than zero when amount is positive"
+        )
+
+    return {
+        "shares": shares,
+        "price": price,
+        "fees": fees,
+        "retentions": retentions,
+        "split_ratio": ratio,
+    }
+
+
 def _build_stock(body: dict, base_kwargs: dict, tx_id: Optional[UUID]) -> BaseTx:
-    _require(body, "STOCK_ETF", ["shares", "price", "fees"])
+    split_fields = None
+    if base_kwargs["type"] == TxType.SPLIT:
+        if not body.get("isin") and not body.get("ticker"):
+            raise ValueError("SPLIT requires an ISIN or ticker for STOCK_ETF")
+        split_fields = _split_fields(body, base_kwargs)
+    else:
+        _require(body, "STOCK_ETF", ["shares", "price", "fees"])
+
     order_date = _parse_datetime(body["order_date"]) if body.get("order_date") else None
     return StockTx(
         id=tx_id,
         isin=body.get("isin"),
         ticker=body.get("ticker"),
         market=body.get("market"),
-        shares=Dezimal(body["shares"]),
-        price=Dezimal(body["price"]),
+        shares=split_fields["shares"] if split_fields else Dezimal(body["shares"]),
+        price=split_fields["price"] if split_fields else Dezimal(body["price"]),
         net_amount=None,
-        fees=Dezimal(body["fees"]),
-        retentions=Dezimal(body["retentions"])
-        if body.get("retentions") is not None
-        else None,
+        fees=split_fields["fees"] if split_fields else Dezimal(body["fees"]),
+        retentions=(
+            split_fields["retentions"]
+            if split_fields
+            else Dezimal(body["retentions"])
+            if body.get("retentions") is not None
+            else None
+        ),
         order_date=order_date,
         linked_tx=body.get("linked_tx"),
         equity_type=body.get("equity_type"),
+        split_ratio=split_fields["split_ratio"] if split_fields else None,
         **base_kwargs,
     )
 
 
 def _build_fund(body: dict, base_kwargs: dict, tx_id: Optional[UUID]) -> BaseTx:
-    _require(body, "FUND", ["isin", "shares", "price", "fees"])
+    split_fields = None
+    if base_kwargs["type"] == TxType.SPLIT:
+        _require(body, "FUND", ["isin"])
+        split_fields = _split_fields(body, base_kwargs)
+    else:
+        _require(body, "FUND", ["isin", "shares", "price", "fees"])
+
     order_date = _parse_datetime(body["order_date"]) if body.get("order_date") else None
     return FundTx(
         id=tx_id,
         isin=body["isin"],
         market=body.get("market"),
-        shares=Dezimal(body["shares"]),
-        price=Dezimal(body["price"]),
+        shares=split_fields["shares"] if split_fields else Dezimal(body["shares"]),
+        price=split_fields["price"] if split_fields else Dezimal(body["price"]),
         net_amount=None,
-        fees=Dezimal(body["fees"]),
-        retentions=Dezimal(body["retentions"])
-        if body.get("retentions") is not None
-        else None,
+        fees=split_fields["fees"] if split_fields else Dezimal(body["fees"]),
+        retentions=(
+            split_fields["retentions"]
+            if split_fields
+            else Dezimal(body["retentions"])
+            if body.get("retentions") is not None
+            else None
+        ),
         order_date=order_date,
         fund_type=body.get("fund_type"),
+        split_ratio=split_fields["split_ratio"] if split_fields else None,
         **base_kwargs,
     )
 
@@ -167,14 +258,25 @@ def map_manual_transaction(body: dict, tx_id: Optional[UUID] = None) -> BaseTx:
     except TypeError as e:
         raise ValueError(str(e)) from e
 
-    for field in ("ref", "name", "amount", "currency", "type"):
+    for field in ("ref", "name", "currency", "type"):
         if field not in body:
             raise ValueError(f"Missing required field: {field}")
 
     tx_type = TxType(body["type"])
+    if tx_type == TxType.SPLIT and product_type not in (
+        ProductType.STOCK_ETF,
+        ProductType.FUND,
+    ):
+        raise ValueError("SPLIT is only supported for STOCK_ETF and FUND")
+
+    raw_amount = body.get("amount")
+    if tx_type == TxType.SPLIT and raw_amount in (None, ""):
+        raw_amount = 0
+    elif raw_amount is None:
+        raise ValueError("Missing required field: amount")
 
     try:
-        amount = Dezimal(body["amount"])
+        amount = Dezimal(raw_amount)
     except Exception as e:
         raise ValueError(f"Invalid amount: {e}") from e
 
@@ -218,6 +320,33 @@ def _historic_entry_id_from_item(item: dict) -> Optional[UUID]:
     return UUID(raw_historic_id) if raw_historic_id else None
 
 
+def _external_labeling_from_item(item: dict) -> Optional[bool]:
+    value = item.get("external_labeling")
+    if value is None:
+        return None
+    if not isinstance(value, bool):
+        raise ValueError("external_labeling must be a boolean")
+    return value
+
+
+def _balance_account_id_from_item(item: dict) -> Optional[UUID]:
+    raw_account_id = item.get("balance_account_id")
+    if raw_account_id in (None, ""):
+        return None
+    if not isinstance(raw_account_id, str):
+        raise ValueError("balance_account_id must be a UUID string")
+    return UUID(raw_account_id)
+
+
+def map_update_manual_transaction(
+    body: dict, tx_id: UUID
+) -> UpdateManualTransactionRequest:
+    return UpdateManualTransactionRequest(
+        tx=map_manual_transaction(body, tx_id=tx_id),
+        external_labeling=_external_labeling_from_item(body),
+    )
+
+
 def map_add_manual_transaction(body) -> AddManualTransactionRequest:
     if isinstance(body, list):
         if not body:
@@ -231,15 +360,35 @@ def map_add_manual_transaction(body) -> AddManualTransactionRequest:
             ),
             None,
         )
+        external_labeling = next(
+            (
+                _external_labeling_from_item(item)
+                for item in body
+                if isinstance(item, dict) and item.get("external_labeling") is not None
+            ),
+            None,
+        )
+        balance_account_id = next(
+            (
+                _balance_account_id_from_item(item)
+                for item in body
+                if isinstance(item, dict) and item.get("balance_account_id")
+            ),
+            None,
+        )
         return AddManualTransactionRequest(
             txs=txs,
             historic_entry_id=historic_entry_id,
+            external_labeling=external_labeling,
+            balance_account_id=balance_account_id,
         )
 
     if isinstance(body, dict):
         return AddManualTransactionRequest(
             txs=[map_manual_transaction(body)],
             historic_entry_id=_historic_entry_id_from_item(body),
+            external_labeling=_external_labeling_from_item(body),
+            balance_account_id=_balance_account_id_from_item(body),
         )
 
     raise ValueError("Body must be a JSON object or array")

@@ -30,9 +30,17 @@ import {
 } from "@/services/api"
 import { waitForLazyInit } from "@/lib/mobile"
 import { reportError } from "@/lib/telemetry"
+import { stripEmptySheetsGlobals } from "@/lib/settingsUtils"
 import { useI18n } from "@/i18n"
 import { useAuth } from "@/context/AuthContext"
 import { WeightUnit } from "@/types/position"
+import { LabelOrigin } from "@/types/transactions"
+import type {
+  ExternalLabelingSettings,
+  LabelingSettings,
+} from "@/types/labeling"
+import type { AccountAssetConfig } from "@/types/accountExclusions"
+import type { AIImportSettings, AISettings } from "@/types/ai"
 import {
   getFeatureFlags,
   subscribeFeatureFlags,
@@ -48,6 +56,7 @@ export interface AppSettings {
     sheets?: {
       [key: string]: any
     }
+    ai?: AIImportSettings
   }
   general: {
     defaultCurrency: string
@@ -55,13 +64,18 @@ export interface AppSettings {
     editMode: EditMode
   }
   assets: {
+    accounts?: AccountAssetConfig
     crypto: {
       stablecoins: string[]
       hideUnknownTokens: boolean
     }
   }
   data?: DataConfig
+  labeling?: LabelingSettings
+  ai?: AISettings
 }
+
+export type SettingsKey = keyof AppSettings
 
 export interface ExportState {
   isExporting: boolean
@@ -101,12 +115,12 @@ interface AppContextType {
   showToast: (
     message: React.ReactNode,
     type: "success" | "error" | "warning" | "info",
-    options?: { reportable?: boolean },
+    options?: { reportable?: boolean; duration?: number },
   ) => void
   hideToast: () => void
-  fetchSettings: () => Promise<void>
+  fetchSettings: (keys?: SettingsKey[]) => Promise<void>
   saveSettings: (
-    settings: AppSettings,
+    settings: Partial<AppSettings>,
     options?: { silent?: boolean },
   ) => Promise<boolean>
   refreshExchangeRates: () => Promise<void>
@@ -132,6 +146,7 @@ const defaultSettings: AppSettings = {
     editMode: EditMode.QUICK,
   },
   assets: {
+    accounts: { exclusions: [] },
     crypto: {
       stablecoins: [],
       hideUnknownTokens: false,
@@ -150,6 +165,20 @@ const defaultAutoRefresh: AutoRefresh = {
   mode: AutoRefreshMode.OFF,
   max_outdated: AutoRefreshMaxOutdatedTime.TWELVE_HOURS,
   entities: [],
+}
+
+const defaultExternalLabeling: ExternalLabelingSettings = {
+  enabled: false,
+  providers: [],
+  autoRun: true,
+  minConfidence: 70,
+  maxPerRun: 400,
+  examples: {
+    enabled: false,
+    count: 20,
+    origins: [LabelOrigin.MANUAL, LabelOrigin.RULE],
+  },
+  instructions: null,
 }
 
 const mergeSettingsWithDefaults = (
@@ -176,6 +205,9 @@ const mergeSettingsWithDefaults = (
   const mergedAssets = {
     ...defaultSettings.assets,
     ...incoming?.assets,
+    accounts: {
+      exclusions: incoming?.assets?.accounts?.exclusions ?? [],
+    },
     crypto: {
       ...defaultSettings.assets.crypto,
       ...incoming?.assets?.crypto,
@@ -207,6 +239,10 @@ const mergeSettingsWithDefaults = (
           ...defaultSettings.importing,
           ...(incoming?.importing ?? {}),
           sheets: mergedImportingSheets,
+          ai: {
+            providers: incoming?.importing?.ai?.providers ?? [],
+            instructions: incoming?.importing?.ai?.instructions ?? null,
+          },
         }
       : incoming?.importing,
     assets: mergedAssets,
@@ -217,6 +253,17 @@ const mergeSettingsWithDefaults = (
         entities: incoming?.data?.autoRefresh?.entities ?? [],
       },
     },
+    labeling: {
+      external: {
+        ...defaultExternalLabeling,
+        ...incoming?.labeling?.external,
+        examples: {
+          ...defaultExternalLabeling.examples,
+          ...incoming?.labeling?.external?.examples,
+        },
+      },
+    },
+    ai: { providers: incoming?.ai?.providers ?? [] },
   }
 }
 
@@ -259,6 +306,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const initialFetchDone = useRef(false)
   const exchangeRatesTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const toastTimerRef = useRef<NodeJS.Timeout | null>(null)
   const silentRatesInFlightRef = useRef<Promise<void> | null>(null)
   const onTrackedUpdateCompletedRef = useRef<
     ((entityIds: string[]) => Promise<void>) | null
@@ -275,20 +323,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       message: React.ReactNode,
       type: "success" | "error" | "warning" | "info",
       // Expected outcomes such as form validation opt out of being reportable.
-      options?: { reportable?: boolean },
+      options?: { reportable?: boolean; duration?: number },
     ) => {
       setToast({ message, type, reportable: options?.reportable ?? true })
-      setTimeout(
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+      }
+      toastTimerRef.current = setTimeout(
         () => {
+          toastTimerRef.current = null
           setToast(null)
         },
-        type === "success" ? 3000 : 5000,
+        options?.duration ?? (type === "success" ? 3000 : 5000),
       )
     },
     [],
   )
 
   const hideToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
     setToast(null)
   }, [])
 
@@ -378,24 +434,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchExchangeRates, isAuthenticated, showToast, t])
 
-  const fetchSettings = useCallback(async () => {
-    try {
-      setIsLoadingSettings(true)
-      const data = await getSettings()
-      setSettings(mergeSettingsWithDefaults(data))
-    } catch (error) {
-      console.error("Error fetching settings:", error)
-      showToast(t.settings.fetchError, "error")
-    } finally {
-      setIsLoadingSettings(false)
-    }
-  }, [showToast, t])
+  const fetchSettings = useCallback(
+    async (keys?: SettingsKey[]) => {
+      try {
+        setIsLoadingSettings(true)
+        const data = await getSettings(keys)
+        setSettings(prev =>
+          mergeSettingsWithDefaults(keys?.length ? { ...prev, ...data } : data),
+        )
+      } catch (error) {
+        console.error("Error fetching settings:", error)
+        showToast(t.settings.fetchError, "error")
+      } finally {
+        setIsLoadingSettings(false)
+      }
+    },
+    [showToast, t],
+  )
 
   const saveSettingsData = useCallback(
-    async (settingsData: AppSettings, options?: { silent?: boolean }) => {
+    async (
+      settingsData: Partial<AppSettings>,
+      options?: { silent?: boolean },
+    ) => {
       try {
-        await saveSettings(settingsData)
-        setSettings(mergeSettingsWithDefaults(settingsData))
+        await saveSettings(stripEmptySheetsGlobals(settingsData))
+        setSettings(prev =>
+          mergeSettingsWithDefaults({ ...prev, ...settingsData }),
+        )
         if (!options?.silent) {
           showToast(t.settings.saveSuccess, "success")
         }

@@ -106,8 +106,17 @@ class LazyComponents:
             DeriveCryptoAddressesImpl,
         )
         from infrastructure.table.csv_file_table_adapter import CSVFileTableAdapter
+        from infrastructure.table.html_file_table_adapter import HTMLFileTableAdapter
+        from infrastructure.table.pdf_file_table_adapter import PDFFileTableAdapter
         from infrastructure.table.table_rw_dispatcher import TableRWDispatcher
         from infrastructure.table.xlsx_file_table_adapter import XLSXFileTableAdapter
+        from infrastructure.ai_import.ai_import_extractor_adapter import (
+            AIImportExtractorAdapter,
+        )
+        from infrastructure.ai_import.import_document import ImportDocumentReader
+        from infrastructure.ai_import.capacitor_pdf_page_renderer import (
+            CapacitorPdfPageRenderer,
+        )
         from infrastructure.templating.templated_data_generator import (
             TemplatedDataGenerator,
         )
@@ -115,6 +124,9 @@ class LazyComponents:
         from infrastructure.file_storage.mobile_file_storage import MobileFileStorage
         from infrastructure.cloud.backup.capacitor_backup_processor import (
             CapacitorBackupProcessorAdapter,
+        )
+        from infrastructure.config.capacitor_legacy_config_backup_importer import (
+            CapacitorLegacyConfigBackupImporter,
         )
         from infrastructure.repository.historic.historic_repository import (
             HistoricSQLRepository as HistoricRepository,
@@ -126,6 +138,78 @@ class LazyComponents:
             TemplateRepository,
         )
         from infrastructure.client.interests.ecb_client import ECBClient
+        from infrastructure.client.ai.openai.openai_client import OpenAIClient
+        from infrastructure.client.ai.chatgpt.chatgpt_client import ChatGPTClient
+        from infrastructure.client.ai.chatgpt.chatgpt_oauth import ChatGPTOAuth
+        from infrastructure.repository.host_identity.host_identity_repository import (
+            HostIdentityRepository,
+        )
+        from infrastructure.client.ai.openai_compatible.openai_compatible_client import (
+            OpenAICompatibleClient,
+        )
+        from infrastructure.client.ai.openrouter.openrouter_client import (
+            OpenRouterClient,
+        )
+        from infrastructure.client.ai.ai_model_presets import AI_MODEL_PRESETS
+        from infrastructure.labeling.ai_labeling_presets import (
+            LABELING_BATCH_SIZES,
+            LABELING_PRESETS,
+        )
+        from infrastructure.labeling.ai_labeling_provider import AILabelingProvider
+        from infrastructure.labeling.transaction_labeler_adapter import (
+            TransactionLabelerAdapter,
+        )
+        from infrastructure.repository.labeling.transaction_label_repository import (
+            TransactionLabelRepository,
+        )
+        from infrastructure.repository.labeling.label_repository import (
+            LabelRepository,
+        )
+        from infrastructure.repository.labeling.labeling_rule_repository import (
+            LabelingRuleRepository,
+        )
+        from infrastructure.repository.cashflow.ignored_recurring_movement_repository import (
+            IgnoredRecurringMovementRepository,
+        )
+        from application.use_cases.get_labels import GetLabelsImpl
+        from application.use_cases.get_labeling_rules import GetLabelingRulesImpl
+        from application.use_cases.get_cashflow_summary import (
+            GetCashflowSummaryImpl,
+        )
+        from application.use_cases.get_recurring_movements import (
+            GetRecurringMovementsImpl,
+        )
+        from application.use_cases.create_label import CreateLabelImpl
+        from application.use_cases.update_label import UpdateLabelImpl
+        from application.use_cases.delete_label import DeleteLabelImpl
+        from application.use_cases.create_labeling_rule import (
+            CreateLabelingRuleImpl,
+        )
+        from application.use_cases.update_labeling_rule import (
+            UpdateLabelingRuleImpl,
+        )
+        from application.use_cases.delete_labeling_rule import (
+            DeleteLabelingRuleImpl,
+        )
+        from application.use_cases.preview_labeling_rule import (
+            PreviewLabelingRuleImpl,
+        )
+        from application.use_cases.relabel_transactions import (
+            RelabelTransactionsImpl,
+        )
+        from application.use_cases.update_transaction_labels import (
+            UpdateTransactionLabelsImpl,
+        )
+        from application.use_cases.get_ai_providers import GetAIProvidersImpl
+        from application.use_cases.get_ai_models import GetAIModelsImpl
+        from application.use_cases.validate_ai_model import ValidateAIModelImpl
+        from application.use_cases.get_ai_server_info import GetAIServerInfoImpl
+        from application.use_cases.ignore_recurring_movement import (
+            IgnoreRecurringMovementImpl,
+        )
+        from application.use_cases.restore_recurring_movement import (
+            RestoreRecurringMovementImpl,
+        )
 
         if INCLUDE_CONNECTIONS:
             from infrastructure.repository.keychain.public_keychain_repository import (
@@ -193,6 +277,9 @@ class LazyComponents:
         from application.use_cases.connect_external_integration import (
             ConnectExternalIntegrationImpl,
         )
+        from application.use_cases.complete_external_integration_connection import (
+            CompleteExternalIntegrationConnectionImpl,
+        )
         from application.use_cases.disconnect_external_integration import (
             DisconnectExternalIntegrationImpl,
         )
@@ -212,6 +299,9 @@ class LazyComponents:
         from application.use_cases.forecast import ForecastImpl
         from application.use_cases.update_contributions import UpdateContributionsImpl
         from application.use_cases.update_position import UpdatePositionImpl
+        from application.use_cases.manual_account_balance import (
+            ManualAccountBalanceUpdater,
+        )
         from application.use_cases.manual_position_snapshot import (
             ManualPositionSnapshotWriter,
         )
@@ -249,6 +339,9 @@ class LazyComponents:
         from application.use_cases.update_template import UpdateTemplateImpl
         from application.use_cases.delete_template import DeleteTemplateImpl
         from application.use_cases.get_template_fields import GetTemplateFieldsImpl
+        from application.use_cases.suggest_template_fields import (
+            SuggestTemplateFieldsImpl,
+        )
         from application.use_cases.save_backup_settings import SaveBackupSettingsImpl
 
         d = self._deferred
@@ -301,9 +394,27 @@ class LazyComponents:
             }
 
         public_key_derivation = PublicKeyDerivationAdapter()
+        ai_clients = {
+            ExternalIntegrationId.OPENROUTER: OpenRouterClient(),
+            ExternalIntegrationId.OPENAI: OpenAIClient(),
+            ExternalIntegrationId.OPENAI_COMPATIBLE: OpenAICompatibleClient(),
+            ExternalIntegrationId.CHATGPT: ChatGPTClient(
+                ChatGPTOAuth(HostIdentityRepository(db_client), None),
+                d.ext_int_repo,
+            ),
+        }
         external_integrations = {
             ExternalIntegrationId.ETHERSCAN: True,
             ExternalIntegrationId.ETHPLORER: True,
+            **ai_clients,
+        }
+        external_labeling_providers = {
+            integration_id: AILabelingProvider(
+                client,
+                LABELING_PRESETS.get(integration_id, []),
+                LABELING_BATCH_SIZES.get(integration_id),
+            )
+            for integration_id, client in ai_clients.items()
         }
         if INCLUDE_CONNECTIONS:
             external_integrations[ExternalIntegrationId.ENABLE_BANKING] = (
@@ -317,6 +428,8 @@ class LazyComponents:
                 FileFormat.CSV: csv_tsv_adapter,
                 FileFormat.TSV: csv_tsv_adapter,
                 FileFormat.XLSX: XLSXFileTableAdapter(),
+                FileFormat.HTML: HTMLFileTableAdapter(),
+                FileFormat.PDF: PDFFileTableAdapter(),
             }
         )
 
@@ -338,6 +451,21 @@ class LazyComponents:
         historic_repo = HistoricRepository(client=db_client)
         crypto_asset_repo = CryptoAssetRegistryRepository(client=db_client)
         temp_repo = TemplateRepository(client=db_client)
+        tx_label_repo = TransactionLabelRepository(client=db_client)
+        label_repo = LabelRepository(client=db_client)
+        labeling_rule_repo = LabelingRuleRepository(client=db_client)
+        ignored_recurring_repo = IgnoredRecurringMovementRepository(client=db_client)
+
+        transaction_labeler = TransactionLabelerAdapter(
+            transaction_port=d.tx_repo,
+            transaction_label_port=tx_label_repo,
+            labeling_rule_port=labeling_rule_repo,
+            label_port=label_repo,
+            config_port=d.settings_repository,
+            external_integration_port=d.ext_int_repo,
+            providers=external_labeling_providers,
+            transaction_handler_port=d.tx_handler,
+        )
 
         if INCLUDE_CONNECTIONS:
             self.add_entity_creds = AddEntityCredentialsImpl(
@@ -356,7 +484,7 @@ class LazyComponents:
                 d.tx_repo,
                 historic_repo,
                 financial_entity_fetchers,
-                d.config_loader,
+                d.settings_repository,
                 d.creds_repo,
                 sessions_repo,
                 d.last_fetches_repo,
@@ -368,8 +496,10 @@ class LazyComponents:
                 d.loan_calculator,
                 d.re_repo,
                 self._core.ff_client,
-                d.fetch_pointers_repo,
-                self._core.error_reporter,
+                fetch_pointers_port=d.fetch_pointers_repo,
+                transaction_label_port=tx_label_repo,
+                transaction_labeler=transaction_labeler,
+                error_reporter=self._core.error_reporter,
             )
             self.fetch_crypto = FetchCryptoDataImpl(
                 d.position_repo,
@@ -417,6 +547,9 @@ class LazyComponents:
                 d.ext_ent_repo,
                 external_entity_fetchers,
                 d.ext_int_repo,
+                d.tx_repo,
+                d.last_fetches_repo,
+                d.tx_handler,
             )
             self.get_external_candidates = GetAvailableExternalEntitiesImpl(
                 d.entity_repo,
@@ -432,6 +565,10 @@ class LazyComponents:
                 d.ext_int_repo,
                 d.last_fetches_repo,
                 d.tx_handler,
+                d.tx_repo,
+                transaction_labeler,
+                d.settings_repository,
+                tx_label_repo,
             )
 
             market_forecast_provider = polymarket_fetcher
@@ -461,6 +598,16 @@ class LazyComponents:
             temp_repo,
             template_parser,
             d.tx_handler,
+            transaction_labeler,
+            ai_import_extractor=AIImportExtractorAdapter(
+                config_port=d.settings_repository,
+                external_integration_port=d.ext_int_repo,
+                clients=ai_clients,
+                document_reader=ImportDocumentReader(
+                    table_rw_adapter, page_renderer=CapacitorPdfPageRenderer()
+                ),
+            ),
+            preview_store=d.import_preview_store,
         )
         self.export_file = ExportFileImpl(
             d.position_repo,
@@ -488,9 +635,13 @@ class LazyComponents:
             d.backup_repository,
             d.cloud_register,
             d.cloud_register,
+            legacy_config_importer=CapacitorLegacyConfigBackupImporter(
+                d.settings_repository
+            ),
+            error_reporter=self._core.error_reporter,
         )
 
-        self.update_settings = UpdateSettingsImpl(d.config_loader)
+        self.update_settings = UpdateSettingsImpl(d.settings_repository)
 
         self.up_crypto = UpdateCryptoWalletConnectionImpl(d.wallet_repo)
         self.del_crypto = DeleteCryptoWalletConnectionImpl(
@@ -511,10 +662,15 @@ class LazyComponents:
         self.conn_integration = ConnectExternalIntegrationImpl(
             d.ext_int_repo, external_integrations
         )
-        self.disconn_integration = DisconnectExternalIntegrationImpl(d.ext_int_repo)
+        self.disconn_integration = DisconnectExternalIntegrationImpl(
+            d.ext_int_repo, external_integrations
+        )
+        self.complete_integration = CompleteExternalIntegrationConnectionImpl(
+            d.ext_int_repo, external_integrations
+        )
 
-        self.save_periodic = SavePeriodicFlowImpl(d.period_repo)
-        self.up_periodic = UpdatePeriodicFlowImpl(d.period_repo)
+        self.save_periodic = SavePeriodicFlowImpl(d.period_repo, label_repo)
+        self.up_periodic = UpdatePeriodicFlowImpl(d.period_repo, label_repo)
         self.del_periodic = DeletePeriodicFlowImpl(d.period_repo)
         self.save_pending = SavePendingFlowImpl(d.pending_repo)
         self.up_pending = UpdatePendingFlowImpl(d.pending_repo)
@@ -553,6 +709,11 @@ class LazyComponents:
             d.re_repo,
             d.loan_calculator,
         )
+        manual_account_balance_updater = ManualAccountBalanceUpdater(
+            d.position_repo,
+            manual_position_snapshot_writer,
+            d.ex_client,
+        )
         manual_historic_writer = ManualHistoricWriter(
             historic_repo,
             transaction_port=d.tx_repo,
@@ -570,16 +731,28 @@ class LazyComponents:
         )
         self.settle_pending = SettlePendingFlowImpl(
             d.pending_repo,
-            d.position_repo,
-            manual_position_snapshot_writer,
-            d.ex_client,
+            manual_account_balance_updater,
             d.tx_handler,
         )
         self.add_manual_tx = AddManualTransactionImpl(
-            d.entity_repo, d.tx_repo, d.virtual_repo, d.tx_handler, historic_repo
+            d.entity_repo,
+            d.tx_repo,
+            d.virtual_repo,
+            d.tx_handler,
+            historic_repo,
+            label_repo,
+            tx_label_repo,
+            transaction_labeler,
+            manual_account_balance_updater,
         )
         self.up_manual_tx = UpdateManualTransactionImpl(
-            d.entity_repo, d.tx_repo, d.virtual_repo, d.tx_handler
+            d.entity_repo,
+            d.tx_repo,
+            d.virtual_repo,
+            d.tx_handler,
+            label_repo,
+            tx_label_repo,
+            transaction_labeler,
         )
         self.del_manual_tx = DeleteManualTransactionImpl(
             d.tx_repo, d.virtual_repo, d.tx_handler
@@ -630,7 +803,66 @@ class LazyComponents:
         self.up_tmpl = UpdateTemplateImpl(temp_repo)
         self.del_tmpl = DeleteTemplateImpl(temp_repo)
         self.get_tmpl_fields = GetTemplateFieldsImpl()
+        self.suggest_tmpl_fields = SuggestTemplateFieldsImpl(
+            table_rw_adapter, template_parser, temp_repo
+        )
 
         self.save_bkp_settings = SaveBackupSettingsImpl(
             d.cloud_register, d.cloud_register
+        )
+
+        self.get_labels = GetLabelsImpl(label_repo)
+        self.get_labeling_rules = GetLabelingRulesImpl(labeling_rule_repo)
+        self.get_cashflow = GetCashflowSummaryImpl(
+            d.tx_repo,
+            label_repo,
+            d.entity_repo,
+            d.ex_storage,
+            d.period_repo,
+            d.auto_repo,
+        )
+        self.get_recurring = GetRecurringMovementsImpl(
+            d.tx_repo,
+            label_repo,
+            d.entity_repo,
+            d.period_repo,
+            d.ex_storage,
+            ignored_recurring_repo,
+        )
+        self.create_label = CreateLabelImpl(label_repo)
+        self.update_label = UpdateLabelImpl(label_repo)
+        self.delete_label = DeleteLabelImpl(
+            label_repo, labeling_rule_repo, d.tx_handler
+        )
+        self.create_labeling_rule = CreateLabelingRuleImpl(
+            labeling_rule_repo, label_repo, transaction_labeler, d.tx_handler
+        )
+        self.update_labeling_rule = UpdateLabelingRuleImpl(
+            labeling_rule_repo,
+            label_repo,
+            tx_label_repo,
+            transaction_labeler,
+            d.tx_handler,
+        )
+        self.delete_labeling_rule = DeleteLabelingRuleImpl(
+            labeling_rule_repo, tx_label_repo, d.tx_handler
+        )
+        self.preview_labeling_rule = PreviewLabelingRuleImpl(d.tx_repo)
+        self.relabel_transactions = RelabelTransactionsImpl(
+            d.tx_repo, tx_label_repo, transaction_labeler, d.tx_handler
+        )
+        self.update_transaction_labels = UpdateTransactionLabelsImpl(
+            d.tx_repo, tx_label_repo, label_repo, transaction_labeler, d.tx_handler
+        )
+        self.get_ai_providers = GetAIProvidersImpl(
+            d.ext_int_repo, ai_clients, AI_MODEL_PRESETS
+        )
+        self.get_ai_models = GetAIModelsImpl(d.ext_int_repo, ai_clients)
+        self.validate_ai_model = ValidateAIModelImpl(d.ext_int_repo, ai_clients)
+        self.get_ai_server_info = GetAIServerInfoImpl(d.ext_int_repo, ai_clients)
+        self.ignore_recurring_movement = IgnoreRecurringMovementImpl(
+            ignored_recurring_repo
+        )
+        self.restore_recurring_movement = RestoreRecurringMovementImpl(
+            ignored_recurring_repo
         )

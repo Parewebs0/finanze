@@ -12,9 +12,12 @@ import {
   Bitcoin,
   ArrowLeftRight,
   Repeat,
+  Loader2,
+  Sparkles,
 } from "lucide-react"
 import { EntitySelector } from "@/components/EntitySelector"
 import { useI18n } from "@/i18n"
+import { useAppContext } from "@/context/AppContext"
 import {
   Card,
   CardContent,
@@ -30,6 +33,8 @@ import { DatePicker } from "@/components/ui/DatePicker"
 import { Switch } from "@/components/ui/Switch"
 import { DataSource, EntityOrigin, type Entity } from "@/types"
 import { getCurrencySymbol, cn } from "@/lib/utils"
+import { resolveExternalProvider } from "@/lib/externalLabeling"
+import { getIntegrationName } from "@/lib/integrations"
 import { getIconForTxType, getIconForProductType } from "@/utils/dashboardUtils"
 import {
   Popover,
@@ -39,6 +44,7 @@ import {
 import {
   ProductType,
   EquityType,
+  type Accounts,
   type StockInvestments,
   type StockDetail,
   type FundInvestments,
@@ -48,6 +54,12 @@ import {
 } from "@/types/position"
 import { getIssuerIconPath } from "@/utils/issuerIcons"
 import { useFinancialData } from "@/context/FinancialDataContext"
+import { LabelSelector } from "@/components/labels/LabelSelector"
+import {
+  ManualTransactionAccountField,
+  resolveTransactionManualAccount,
+  useEntityAccounts,
+} from "@/components/manual/ManualAccountBalanceToggle"
 import {
   ManualTransactionPayload,
   type ManualAccountTransactionPayload,
@@ -95,11 +107,13 @@ const OUTGOING_TX_TYPES = new Set<TxType>([
   TxType.TRANSFER_OUT,
   TxType.SWITCH_FROM,
   TxType.SWAP_FROM,
+  TxType.OUTFLOW,
 ])
 
 const NO_ORDER_DATE_TX_TYPES = new Set<TxType>([
   TxType.SWAP_FROM,
   TxType.SWAP_TO,
+  TxType.SPLIT,
   TxType.FEE,
   TxType.DIVIDEND,
 ])
@@ -162,6 +176,9 @@ const getMoreDetailsFieldNames = (type: ManualTxTypeOption): Set<string> => {
     return DEFAULT_MORE_DETAILS_FIELDS
   }
   switch (type) {
+    case TxType.INFLOW:
+    case TxType.OUTFLOW:
+      return new Set(["fees", "counterparty"])
     case TxType.BUY:
     case TxType.INVESTMENT:
       return new Set(["retentions", "market"])
@@ -186,14 +203,26 @@ const TX_TYPES_BY_PRODUCT: Record<
   SupportedManualProductType,
   readonly TxType[]
 > = {
-  [ProductType.ACCOUNT]: [TxType.INTEREST, TxType.FEE],
+  [ProductType.ACCOUNT]: [
+    TxType.OUTFLOW,
+    TxType.INFLOW,
+    TxType.INTEREST,
+    TxType.FEE,
+  ],
   [ProductType.STOCK_ETF]: [
     TxType.BUY,
     TxType.SELL,
+    TxType.SPLIT,
     TxType.DIVIDEND,
     TxType.FEE,
   ],
-  [ProductType.FUND]: [TxType.BUY, TxType.SELL, TxType.DIVIDEND, TxType.FEE],
+  [ProductType.FUND]: [
+    TxType.BUY,
+    TxType.SELL,
+    TxType.SPLIT,
+    TxType.DIVIDEND,
+    TxType.FEE,
+  ],
   [ProductType.FUND_PORTFOLIO]: [TxType.FEE],
   [ProductType.FACTORING]: INVESTMENT_FLOW_TX_TYPES,
   [ProductType.REAL_ESTATE_CF]: INVESTMENT_FLOW_TX_TYPES,
@@ -426,6 +455,8 @@ const createExtraDefaults = (
         retentions: "0",
         interest_rate: "",
         avg_balance: "",
+        counterparty: "",
+        iban: "",
       }
     case ProductType.STOCK_ETF:
       return {
@@ -433,6 +464,7 @@ const createExtraDefaults = (
         isin: "",
         shares: "",
         price: "",
+        split_ratio: "",
         fees: "0",
         retentions: "0",
         market: "",
@@ -443,6 +475,7 @@ const createExtraDefaults = (
         isin: "",
         shares: "",
         price: "",
+        split_ratio: "",
         fees: "0",
         retentions: "0",
         market: "",
@@ -490,9 +523,28 @@ const createTransferLeg = (
 const getFieldConfigs = (
   productType: SupportedManualProductType,
   t: ReturnType<typeof useI18n>["t"],
+  txType: ManualTxTypeOption,
 ): FieldConfig[] => {
+  const isSplit = txType === TxType.SPLIT
   switch (productType) {
     case ProductType.ACCOUNT:
+      if (txType === TxType.INFLOW || txType === TxType.OUTFLOW) {
+        return [
+          {
+            name: "counterparty",
+            labelKey: t.labels.counterparty,
+            type: "text",
+          },
+          { name: "iban", labelKey: t.transactions.iban, type: "text" },
+          {
+            name: "fees",
+            labelKey: t.transactions.fees,
+            type: "number",
+            numericType: "nonNegative",
+            step: "0.01",
+          },
+        ]
+      }
       return [
         {
           name: "fees",
@@ -520,6 +572,7 @@ const getFieldConfigs = (
           type: "number",
           step: "0.01",
         },
+        { name: "iban", labelKey: t.transactions.iban, type: "text" },
       ]
     case ProductType.STOCK_ETF:
       return [
@@ -527,25 +580,35 @@ const getFieldConfigs = (
           name: "ticker",
           labelKey: t.transactions.ticker,
           type: "text",
-          required: true,
+          required: !isSplit,
         },
         {
           name: "isin",
           labelKey: t.transactions.isin,
           type: "text",
-          required: true,
+          required: !isSplit,
         },
         {
           name: "shares",
           labelKey: t.transactions.shares,
           type: "number",
-          required: true,
-          numericType: "positive",
+          required: !isSplit,
+          numericType: isSplit ? "nonNegative" : "positive",
           step: "0.0001",
         },
         {
           name: "price",
-          labelKey: t.transactions.price,
+          labelKey: isSplit
+            ? t.transactions.form.cashInLieuUnitPrice
+            : t.transactions.price,
+          type: "number",
+          required: !isSplit,
+          numericType: isSplit ? "nonNegative" : "positive",
+          step: "0.0001",
+        },
+        {
+          name: "split_ratio",
+          labelKey: t.transactions.form.splitRatio,
           type: "number",
           required: true,
           numericType: "positive",
@@ -584,13 +647,23 @@ const getFieldConfigs = (
           name: "shares",
           labelKey: t.transactions.shares,
           type: "number",
-          required: true,
-          numericType: "positive",
+          required: !isSplit,
+          numericType: isSplit ? "nonNegative" : "positive",
           step: "0.0001",
         },
         {
           name: "price",
-          labelKey: t.transactions.price,
+          labelKey: isSplit
+            ? t.transactions.form.cashInLieuUnitPrice
+            : t.transactions.price,
+          type: "number",
+          required: !isSplit,
+          numericType: isSplit ? "nonNegative" : "positive",
+          step: "0.0001",
+        },
+        {
+          name: "split_ratio",
+          labelKey: t.transactions.form.splitRatio,
           type: "number",
           required: true,
           numericType: "positive",
@@ -743,6 +816,8 @@ function ExtraFieldsGrid({
   t,
   isSubmitting,
   showAutoAmountHint = true,
+  isSplit = false,
+  locale = "en",
 }: {
   fields: FieldConfig[]
   extra: Record<string, string>
@@ -767,6 +842,8 @@ function ExtraFieldsGrid({
   t: ReturnType<typeof useI18n>["t"]
   isSubmitting: boolean
   showAutoAmountHint?: boolean
+  isSplit?: boolean
+  locale?: string
 }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -775,6 +852,33 @@ function ExtraFieldsGrid({
         const error = errors[errorKey]
         const fieldDisabled = disabled || lockedFields?.has(field.name)
         const fieldId = `${idPrefix}-${field.name}`
+        const splitRatioValue =
+          isSplit && field.name === "split_ratio"
+            ? parseOptionalNumber(extra.split_ratio ?? "")
+            : undefined
+        const splitRatioDirection =
+          splitRatioValue != null &&
+          Number.isFinite(splitRatioValue) &&
+          splitRatioValue > 0
+            ? splitRatioValue > 1
+              ? t.transactions.form.splitRatioForward
+              : splitRatioValue < 1
+                ? t.transactions.form.splitRatioReverse
+                : t.transactions.form.splitRatioOneToOneDirection
+            : null
+        const splitRatioExample =
+          splitRatioValue != null &&
+          Number.isFinite(splitRatioValue) &&
+          splitRatioValue > 0
+            ? splitRatioValue === 1
+              ? t.transactions.form.splitRatioOneToOne
+              : t.transactions.form.splitRatioExample.replace(
+                  "{shares}",
+                  splitRatioValue.toLocaleString(locale, {
+                    maximumFractionDigits: 6,
+                  }),
+                )
+            : null
         if (field.type === "date") {
           return (
             <div key={field.name} className="space-y-1.5">
@@ -801,7 +905,8 @@ function ExtraFieldsGrid({
         if (
           (productType === ProductType.STOCK_ETF ||
             productType === ProductType.FUND) &&
-          field.name === "shares"
+          field.name === "shares" &&
+          !isSplit
         ) {
           const priceField = fields.find(option => option.name === "price")
           const priceError = errors[`${errorPrefix}.price`]
@@ -936,7 +1041,8 @@ function ExtraFieldsGrid({
           (productType === ProductType.STOCK_ETF ||
             productType === ProductType.FUND ||
             productType === ProductType.CRYPTO) &&
-          field.name === "price"
+          field.name === "price" &&
+          !isSplit
         ) {
           return null
         }
@@ -949,9 +1055,11 @@ function ExtraFieldsGrid({
         const fieldSuffix =
           field.name === "interest_rate"
             ? "%"
-            : ["fees", "retentions", "avg_balance"].includes(field.name)
+            : field.name === "price" && isSplit
               ? currencySymbol
-              : null
+              : ["fees", "retentions", "avg_balance"].includes(field.name)
+                ? currencySymbol
+                : null
         const popoverKey = `${idPrefix}-${field.name}`
 
         return (
@@ -1072,6 +1180,32 @@ function ExtraFieldsGrid({
             {error && (
               <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
             )}
+            {isSplit && field.name === "price" && (
+              <p className="text-xs text-muted-foreground">
+                {t.transactions.form.cashInLieuUnitPriceHint}
+              </p>
+            )}
+            {isSplit && field.name === "split_ratio" && (
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  {t.transactions.form.splitRatioHint}
+                </p>
+                {(splitRatioDirection || splitRatioExample) && (
+                  <div aria-live="polite" className="space-y-1">
+                    {splitRatioDirection && (
+                      <p className="text-xs font-semibold text-foreground">
+                        {splitRatioDirection}
+                      </p>
+                    )}
+                    {splitRatioExample && (
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {splitRatioExample}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )
       })}
@@ -1092,6 +1226,25 @@ export function ManualTransactionDialog({
 }: ManualTransactionDialogProps) {
   const { t, locale } = useI18n()
   const { positionsData } = useFinancialData()
+  const { settings, externalIntegrations, fetchExternalIntegrations } =
+    useAppContext()
+  const externalSettings = settings.labeling?.external
+  const externalAutoRun = Boolean(externalSettings?.autoRun)
+  const externalEntry = resolveExternalProvider(
+    externalSettings,
+    externalIntegrations,
+    settings.ai?.providers,
+  )
+  const externalProvider = externalEntry?.provider ?? ""
+  const externalIntegration = externalIntegrations.find(
+    integration => integration.id === externalProvider,
+  )
+  const externalEnabled = Boolean(externalEntry)
+  const externalProviderName = getIntegrationName(
+    t,
+    externalProvider,
+    externalIntegration,
+  )
   const [formState, setFormState] = useState<ManualTransactionFormState>(() => {
     const today = format(new Date(), "yyyy-MM-dd")
     const productType = SUPPORTED_PRODUCT_TYPES[0]
@@ -1113,6 +1266,13 @@ export function ManualTransactionDialog({
     }
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [labelIds, setLabelIds] = useState<string[]>([])
+  const [labelsTouched, setLabelsTouched] = useState(false)
+  const [externalLabeling, setExternalLabeling] = useState(externalAutoRun)
+  const [selectedAccountId, setSelectedAccountId] = useState("")
+  const [customIbanMode, setCustomIbanMode] = useState(false)
+  const [applyToBalance, setApplyToBalance] = useState(false)
+  const [balanceAccountError, setBalanceAccountError] = useState(false)
   const sharesPriceEditedRef = useRef(false)
   const [originMoreOpen, setOriginMoreOpen] = useState(false)
   const [destMoreOpen, setDestMoreOpen] = useState(false)
@@ -1121,6 +1281,19 @@ export function ManualTransactionDialog({
   const isTransferCreate = mode === "create" && isTransferUiType(formState.type)
   const isSwapCreate = mode === "create" && isSwapUiType(formState.type)
   const isPairedCreate = isTransferCreate || isSwapCreate
+  const showExternalLabelingToggle =
+    externalEnabled &&
+    formState.productType === ProductType.ACCOUNT &&
+    !isPairedCreate &&
+    labelIds.length === 0
+
+  useEffect(() => {
+    if (isOpen) setExternalLabeling(externalAutoRun)
+  }, [isOpen, externalAutoRun])
+
+  useEffect(() => {
+    if (isOpen && externalSettings?.enabled) void fetchExternalIntegrations()
+  }, [isOpen, externalSettings?.enabled, fetchExternalIntegrations])
   const lockProductAndType =
     mode === "edit" &&
     isDomainTxType(formState.type) &&
@@ -1329,6 +1502,7 @@ export function ManualTransactionDialog({
   }, [formState.type])
 
   const isFeeType = formState.type === TxType.FEE
+  const isSplitType = formState.type === TxType.SPLIT
 
   const netAmount = useMemo(() => {
     if (!supportsNetAmount) {
@@ -1388,6 +1562,42 @@ export function ManualTransactionDialog({
     ? t.transactions.form.netAmountFormulaOutgoing
     : t.transactions.form.netAmountFormulaIncoming
 
+  const accountBalanceDelta = useMemo(() => {
+    if (formState.productType !== ProductType.ACCOUNT) {
+      return null
+    }
+    const gross = Number.parseFloat(formState.amount.replace(",", "."))
+    if (!Number.isFinite(gross) || gross <= 0) {
+      return null
+    }
+    if (isFeeType) {
+      return -gross
+    }
+    if (netAmount === null) {
+      return null
+    }
+    return isOutgoingType ? -netAmount : netAmount
+  }, [
+    formState.amount,
+    formState.productType,
+    isFeeType,
+    isOutgoingType,
+    netAmount,
+  ])
+
+  const entityAccounts = useEntityAccounts({ entityId: formState.entityId })
+
+  const resolvedBalanceAccount = useMemo(
+    () =>
+      resolveTransactionManualAccount(
+        entityAccounts,
+        selectedAccountId,
+        entityAccounts.length === 0 || customIbanMode,
+        formState.extra.iban ?? "",
+      ),
+    [customIbanMode, entityAccounts, formState.extra.iban, selectedAccountId],
+  )
+
   const currencySymbol = useMemo(
     () => getCurrencySymbol(formState.currency || defaultCurrency),
     [formState.currency, defaultCurrency],
@@ -1401,6 +1611,10 @@ export function ManualTransactionDialog({
   const [productTypeDropdownOpen, setProductTypeDropdownOpen] = useState(false)
 
   useEffect(() => {
+    if (formState.type === TxType.SPLIT) {
+      return
+    }
+
     if (
       formState.productType !== ProductType.STOCK_ETF &&
       formState.productType !== ProductType.FUND &&
@@ -1457,6 +1671,7 @@ export function ManualTransactionDialog({
       }
     })
   }, [
+    formState.type,
     formState.extra?.shares,
     formState.extra?.price,
     formState.extra?.currency_amount,
@@ -1580,6 +1795,12 @@ export function ManualTransactionDialog({
       swapRatio: "",
     })
     setErrors({})
+    setLabelIds([])
+    setLabelsTouched(false)
+    setSelectedAccountId("")
+    setCustomIbanMode(false)
+    setApplyToBalance(false)
+    setBalanceAccountError(false)
     sharesPriceEditedRef.current = false
   }, [defaultCurrency])
 
@@ -1634,6 +1855,8 @@ export function ManualTransactionDialog({
             avg_balance: transaction.avg_balance
               ? `${transaction.avg_balance}`
               : "",
+            counterparty: transaction.counterparty ?? "",
+            iban: transaction.iban ?? "",
           }
           break
         case ProductType.STOCK_ETF:
@@ -1643,6 +1866,10 @@ export function ManualTransactionDialog({
             isin: transaction.isin ?? "",
             shares: transaction.shares ? `${transaction.shares}` : "",
             price: transaction.price ? `${transaction.price}` : "",
+            split_ratio:
+              transaction.split_ratio == null
+                ? ""
+                : `${transaction.split_ratio}`,
             fees: `${transaction.fees ?? 0}`,
             retentions: transaction.retentions
               ? `${transaction.retentions}`
@@ -1657,6 +1884,10 @@ export function ManualTransactionDialog({
             isin: transaction.isin ?? "",
             shares: transaction.shares ? `${transaction.shares}` : "",
             price: transaction.price ? `${transaction.price}` : "",
+            split_ratio:
+              transaction.split_ratio == null
+                ? ""
+                : `${transaction.split_ratio}`,
             fees: `${transaction.fees ?? 0}`,
             retentions: transaction.retentions
               ? `${transaction.retentions}`
@@ -1707,8 +1938,37 @@ export function ManualTransactionDialog({
           break
       }
 
+      if (productType === ProductType.ACCOUNT) {
+        const txIban = (transaction.iban ?? "")
+          .replace(/\s+/g, "")
+          .toUpperCase()
+        const txEntityPositions =
+          positionsData?.positions?.[transaction.entity?.id || ""] ?? []
+        let matchedAccountId = ""
+        txEntityPositions.forEach(ep => {
+          const accounts = ep.products[ProductType.ACCOUNT] as
+            Accounts | undefined
+          accounts?.entries?.forEach(account => {
+            if (matchedAccountId || !account.id) return
+            const accIban = account.iban?.replace(/\s+/g, "").toUpperCase()
+            if (txIban && accIban === txIban) {
+              matchedAccountId = account.id
+            }
+          })
+        })
+        setSelectedAccountId(matchedAccountId)
+        setCustomIbanMode(Boolean(txIban) && !matchedAccountId)
+      } else {
+        setSelectedAccountId("")
+        setCustomIbanMode(false)
+      }
+      setApplyToBalance(false)
+      setBalanceAccountError(false)
+
       setFormState(nextState)
       setErrors({})
+      setLabelIds((transaction.labels ?? []).map(label => label.label_id))
+      setLabelsTouched(false)
       sharesPriceEditedRef.current = false
     } else {
       resetForm()
@@ -1716,7 +1976,7 @@ export function ManualTransactionDialog({
   }, [isOpen, mode, transaction, defaultCurrency, resetForm])
 
   const fieldConfigs = useMemo(() => {
-    const configs = getFieldConfigs(formState.productType, t)
+    const configs = getFieldConfigs(formState.productType, t, formState.type)
     const type = formState.type
     const hideOrderDate =
       isTransferCreate ||
@@ -1729,11 +1989,18 @@ export function ManualTransactionDialog({
       if (hideOrderDate && field.name === "order_date") {
         return false
       }
+      if (isSplitType && field.name === "shares") {
+        return false
+      }
+      if (field.name === "split_ratio" && !isSplitType) {
+        return false
+      }
       return true
     })
   }, [
     formState.productType,
     formState.type,
+    isSplitType,
     isFeeType,
     isTransferCreate,
     isSwapCreate,
@@ -1746,8 +2013,16 @@ export function ManualTransactionDialog({
   )
 
   const mainFieldConfigs = useMemo(
-    () => fieldConfigs.filter(field => !moreDetailsFieldNames.has(field.name)),
-    [fieldConfigs, moreDetailsFieldNames],
+    () =>
+      fieldConfigs.filter(
+        field =>
+          !moreDetailsFieldNames.has(field.name) &&
+          !(
+            formState.productType === ProductType.ACCOUNT &&
+            field.name === "iban"
+          ),
+      ),
+    [fieldConfigs, formState.productType, moreDetailsFieldNames],
   )
 
   const moreDetailsFieldConfigs = useMemo(
@@ -2014,9 +2289,17 @@ export function ManualTransactionDialog({
   const validate = () => {
     const newErrors: Record<string, string> = {}
 
-    const amountValue = Number.parseFloat(formState.amount.replace(",", "."))
-    if (!formState.amount || Number.isNaN(amountValue) || amountValue <= 0) {
-      newErrors.amount = t.transactions.form.errors.positive
+    const amountRaw = formState.amount.trim()
+    const amountValue = Number.parseFloat(amountRaw.replace(",", "."))
+    const splitAmount = amountRaw ? amountValue : 0
+    if (
+      isSplitType
+        ? !Number.isFinite(splitAmount) || splitAmount < 0
+        : !amountRaw || !Number.isFinite(amountValue) || amountValue <= 0
+    ) {
+      newErrors.amount = isSplitType
+        ? t.transactions.form.errors.nonNegative
+        : t.transactions.form.errors.positive
     }
 
     if (!formState.currency) {
@@ -2124,10 +2407,34 @@ export function ManualTransactionDialog({
       }
 
       validateExtraFields(formState.extra, "extra", fieldConfigs, newErrors)
+      if (
+        isSplitType &&
+        formState.productType === ProductType.STOCK_ETF &&
+        !formState.extra.ticker.trim() &&
+        !formState.extra.isin.trim()
+      ) {
+        newErrors["extra.isin"] = t.transactions.form.errors.required
+      }
+      if (isSplitType && Number.isFinite(splitAmount) && splitAmount > 0) {
+        const splitPrice = Number.parseFloat(
+          (formState.extra.price ?? "").replace(",", "."),
+        )
+        if (!Number.isFinite(splitPrice) || splitPrice <= 0) {
+          newErrors["extra.price"] = t.transactions.form.errors.positive
+        }
+      }
     }
 
+    const missingBalanceAccount =
+      mode === "create" &&
+      formState.productType === ProductType.ACCOUNT &&
+      !isPairedCreate &&
+      applyToBalance &&
+      !resolvedBalanceAccount
+    setBalanceAccountError(missingBalanceAccount)
+
     setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
+    return Object.keys(newErrors).length === 0 && !missingBalanceAccount
   }
 
   const buildInvestmentPayload = (
@@ -2156,8 +2463,12 @@ export function ManualTransactionDialog({
         product_type: ProductType.STOCK_ETF,
         ticker: extra.ticker.trim().toUpperCase() || undefined,
         isin: extra.isin.trim().toUpperCase() || undefined,
-        shares: parseNumberValue(extra.shares),
+        shares:
+          txType === TxType.SPLIT
+            ? (parseOptionalNumber(extra.shares) ?? null)
+            : parseNumberValue(extra.shares),
         price: parseNumberValue(extra.price),
+        split_ratio: parseOptionalNumber(extra.split_ratio),
         fees,
         retentions,
         market: extra.market.trim() || undefined,
@@ -2177,8 +2488,12 @@ export function ManualTransactionDialog({
       source: DataSource.MANUAL,
       product_type: ProductType.FUND,
       isin: extra.isin.trim().toUpperCase(),
-      shares: parseNumberValue(extra.shares),
+      shares:
+        txType === TxType.SPLIT
+          ? (parseOptionalNumber(extra.shares) ?? null)
+          : parseNumberValue(extra.shares),
       price: parseNumberValue(extra.price),
+      split_ratio: parseOptionalNumber(extra.split_ratio),
       fees,
       retentions,
       market: extra.market.trim() || undefined,
@@ -2270,13 +2585,40 @@ export function ManualTransactionDialog({
 
     switch (formState.productType) {
       case ProductType.ACCOUNT: {
+        const isMovement =
+          formState.type === TxType.INFLOW || formState.type === TxType.OUTFLOW
         const payload: ManualAccountTransactionPayload = {
           ...base,
           product_type: ProductType.ACCOUNT,
           fees: resolvedFees,
           retentions: parseNumberValue(formState.extra.retentions, 0),
-          interest_rate: parseOptionalNumber(formState.extra.interest_rate),
-          avg_balance: parseOptionalNumber(formState.extra.avg_balance),
+          interest_rate: isMovement
+            ? undefined
+            : parseOptionalNumber(formState.extra.interest_rate),
+          avg_balance: isMovement
+            ? undefined
+            : parseOptionalNumber(formState.extra.avg_balance),
+          counterparty: isMovement
+            ? formState.extra.counterparty?.trim() || undefined
+            : undefined,
+          iban:
+            formState.extra.iban?.replace(/\s+/g, "").toUpperCase() ||
+            undefined,
+          labels:
+            mode === "create"
+              ? labelIds.length
+                ? labelIds
+                : undefined
+              : labelsTouched
+                ? labelIds
+                : undefined,
+          external_labeling: showExternalLabelingToggle
+            ? externalLabeling
+            : undefined,
+          balance_account_id:
+            mode === "create" && applyToBalance && resolvedBalanceAccount
+              ? resolvedBalanceAccount.id
+              : undefined,
         }
         return payload
       }
@@ -2286,8 +2628,12 @@ export function ManualTransactionDialog({
           product_type: ProductType.STOCK_ETF,
           ticker: formState.extra.ticker.trim().toUpperCase() || undefined,
           isin: formState.extra.isin.trim().toUpperCase() || undefined,
-          shares: parseNumberValue(formState.extra.shares),
+          shares:
+            formState.type === TxType.SPLIT
+              ? (parseOptionalNumber(formState.extra.shares) ?? null)
+              : parseNumberValue(formState.extra.shares),
           price: parseNumberValue(formState.extra.price),
+          split_ratio: parseOptionalNumber(formState.extra.split_ratio),
           fees: resolvedFees,
           retentions: parseNumberValue(formState.extra.retentions, 0),
           market: formState.extra.market.trim() || undefined,
@@ -2300,8 +2646,12 @@ export function ManualTransactionDialog({
           ...base,
           product_type: ProductType.FUND,
           isin: formState.extra.isin.trim().toUpperCase(),
-          shares: parseNumberValue(formState.extra.shares),
+          shares:
+            formState.type === TxType.SPLIT
+              ? (parseOptionalNumber(formState.extra.shares) ?? null)
+              : parseNumberValue(formState.extra.shares),
           price: parseNumberValue(formState.extra.price),
+          split_ratio: parseOptionalNumber(formState.extra.split_ratio),
           fees: resolvedFees,
           retentions: parseNumberValue(formState.extra.retentions, 0),
           market: formState.extra.market.trim() || undefined,
@@ -2437,13 +2787,23 @@ export function ManualTransactionDialog({
                             const entityId = ids[0] ?? ""
                             const option = entities.find(e => e.id === entityId)
                             handleBaseChange("entityId", entityId)
-                            if (option) {
-                              setFormState(prev => ({
-                                ...prev,
-                                entityName: option.name,
-                                entityOrigin: option.origin,
-                              }))
-                            }
+                            setSelectedAccountId("")
+                            setCustomIbanMode(false)
+                            setApplyToBalance(false)
+                            setBalanceAccountError(false)
+                            setFormState(prev => ({
+                              ...prev,
+                              ...(option
+                                ? {
+                                    entityName: option.name,
+                                    entityOrigin: option.origin,
+                                  }
+                                : {}),
+                              extra:
+                                prev.productType === ProductType.ACCOUNT
+                                  ? { ...prev.extra, iban: "" }
+                                  : prev.extra,
+                            }))
                           }}
                           singleSelect
                           disabled={mode === "edit"}
@@ -2575,6 +2935,10 @@ export function ManualTransactionDialog({
                                 onClick={() => {
                                   clearError("productType")
                                   clearError("type")
+                                  setSelectedAccountId("")
+                                  setCustomIbanMode(false)
+                                  setApplyToBalance(false)
+                                  setBalanceAccountError(false)
                                   setFormState(prev => {
                                     const nextTypes = getTxTypesForProduct(type)
                                     const keepTransfer =
@@ -2736,7 +3100,9 @@ export function ManualTransactionDialog({
 
                     <div className="space-y-1.5">
                       <Label htmlFor="transaction-amount">
-                        {t.transactions.amount}
+                        {isSplitType
+                          ? t.transactions.form.cashInLieuAmount
+                          : t.transactions.amount}
                       </Label>
                       <div className="relative">
                         <DecimalInput
@@ -2754,6 +3120,11 @@ export function ManualTransactionDialog({
                           {currencySymbol}
                         </span>
                       </div>
+                      {isSplitType && (
+                        <p className="text-xs text-muted-foreground">
+                          {t.transactions.form.cashInLieuAmountHint}
+                        </p>
+                      )}
                       {errors.amount && (
                         <p className="text-xs text-red-600 dark:text-red-400">
                           {errors.amount}
@@ -3190,28 +3561,75 @@ export function ManualTransactionDialog({
                         <h3 className="text-sm font-semibold text-muted-foreground">
                           {t.transactions.form.detailsSection}
                         </h3>
-                        <ExtraFieldsGrid
-                          fields={
-                            moreDetailsFieldConfigs.length > 0
-                              ? mainFieldConfigs
-                              : fieldConfigs
-                          }
-                          extra={formState.extra}
-                          errors={errors}
-                          errorPrefix="extra"
-                          idPrefix="transaction"
-                          productType={formState.productType}
-                          currencySymbol={currencySymbol}
-                          suggestionsByField={suggestionsByField}
-                          selectedEntityName={selectedEntityName}
-                          suggestionPopoverField={suggestionPopoverField}
-                          setSuggestionPopoverField={setSuggestionPopoverField}
-                          getSuggestionLabel={getSuggestionLabel}
-                          onExtraChange={handleExtraChange}
-                          onSuggestionApply={handleSuggestionApply}
-                          t={t}
-                          isSubmitting={isSubmitting}
-                        />
+                        {formState.productType === ProductType.ACCOUNT && (
+                          <ManualTransactionAccountField
+                            mode={mode}
+                            accounts={entityAccounts}
+                            selectedEntityName={selectedEntityName}
+                            iban={formState.extra.iban ?? ""}
+                            onIbanChange={value =>
+                              handleExtraChange("iban", value)
+                            }
+                            ibanError={errors["extra.iban"]}
+                            selectedAccountId={selectedAccountId}
+                            onSelectedAccountIdChange={setSelectedAccountId}
+                            customIbanMode={customIbanMode}
+                            onCustomIbanModeChange={setCustomIbanMode}
+                            applyToBalance={applyToBalance}
+                            onApplyToBalanceChange={setApplyToBalance}
+                            balanceAccountError={balanceAccountError}
+                            onClearBalanceError={() =>
+                              setBalanceAccountError(false)
+                            }
+                            delta={accountBalanceDelta}
+                            currency={formState.currency || defaultCurrency}
+                            disabled={isSubmitting}
+                          />
+                        )}
+                        {(moreDetailsFieldConfigs.length > 0
+                          ? mainFieldConfigs
+                          : fieldConfigs.filter(
+                              field =>
+                                !(
+                                  formState.productType ===
+                                    ProductType.ACCOUNT && field.name === "iban"
+                                ),
+                            )
+                        ).length > 0 && (
+                          <ExtraFieldsGrid
+                            fields={
+                              moreDetailsFieldConfigs.length > 0
+                                ? mainFieldConfigs
+                                : fieldConfigs.filter(
+                                    field =>
+                                      !(
+                                        formState.productType ===
+                                          ProductType.ACCOUNT &&
+                                        field.name === "iban"
+                                      ),
+                                  )
+                            }
+                            extra={formState.extra}
+                            errors={errors}
+                            errorPrefix="extra"
+                            idPrefix="transaction"
+                            productType={formState.productType}
+                            currencySymbol={currencySymbol}
+                            suggestionsByField={suggestionsByField}
+                            selectedEntityName={selectedEntityName}
+                            suggestionPopoverField={suggestionPopoverField}
+                            setSuggestionPopoverField={
+                              setSuggestionPopoverField
+                            }
+                            getSuggestionLabel={getSuggestionLabel}
+                            onExtraChange={handleExtraChange}
+                            onSuggestionApply={handleSuggestionApply}
+                            t={t}
+                            isSubmitting={isSubmitting}
+                            locale={locale}
+                            isSplit={isSplitType}
+                          />
+                        )}
                         {moreDetailsFieldConfigs.length > 0 && (
                           <div>
                             <button
@@ -3275,6 +3693,47 @@ export function ManualTransactionDialog({
                       </div>
                     )
                   )}
+                  {formState.productType === ProductType.ACCOUNT &&
+                    !isPairedCreate && (
+                      <div className="border-t border-border pt-4 space-y-3">
+                        <h3 className="text-sm font-semibold text-muted-foreground">
+                          {t.labels.title}
+                        </h3>
+                        <LabelSelector
+                          value={labelIds}
+                          onChange={value => {
+                            setLabelIds(value)
+                            setLabelsTouched(true)
+                          }}
+                          disabled={isSubmitting}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          {t.labels.manualLabelsHint}
+                        </p>
+                        {showExternalLabelingToggle && (
+                          <div className="flex items-center justify-between gap-3">
+                            <Label
+                              htmlFor="manual-tx-external-labeling"
+                              className="flex cursor-pointer items-center gap-1.5 text-xs font-normal text-muted-foreground"
+                            >
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-fuchsia-500" />
+                              {t.labels.relabel.includeExternal.replace(
+                                "{provider}",
+                                externalProviderName,
+                              )}
+                            </Label>
+                            <Switch
+                              id="manual-tx-external-labeling"
+                              size="sm"
+                              checked={externalLabeling}
+                              onCheckedChange={setExternalLabeling}
+                              disabled={isSubmitting}
+                              className="bg-origin-border data-[state=checked]:bg-gradient-to-br data-[state=checked]:from-violet-500 data-[state=checked]:via-fuchsia-500 data-[state=checked]:to-amber-400"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </CardContent>
                 <CardFooter className="flex justify-end gap-2">
                   <Button
@@ -3295,7 +3754,11 @@ export function ManualTransactionDialog({
                     title={isSubmitting ? t.common.saving : t.common.save}
                     className="h-9 w-9 p-0"
                   >
-                    <Save className="h-4 w-4" />
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
                   </Button>
                 </CardFooter>
               </form>

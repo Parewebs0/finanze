@@ -1,3 +1,5 @@
+import json
+import math
 from dataclasses import asdict, is_dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -10,8 +12,15 @@ from infrastructure.controller.request_wrapper import RequestWrapper
 from quart import Response, set_request
 
 from domain.exception.exceptions import (
+    INTEGRATION_SETUP_BAD_REQUEST_CODES,
+    INTEGRATION_SETUP_UNAUTHORIZED_CODES,
     EntityNotFound,
     TransactionNotFound,
+    LabelNotFound,
+    LabelingRuleNotFound,
+    InvalidLabelingRule,
+    ExternalLabelingUnavailable,
+    AIProviderError,
     InvalidProvidedCredentials,
     InvalidUserCredentials,
     UnauthorizedToken,
@@ -22,6 +31,8 @@ from domain.exception.exceptions import (
     ExecutionConflict,
     BackupConflict,
     BackupTransferFailed,
+    UnsupportedBackupProtocol,
+    UnsupportedBackupVersion,
     ExternalIntegrationRequired,
     ExternalProviderAppNotLinked,
     IntegrationNotFound,
@@ -31,8 +42,12 @@ from domain.exception.exceptions import (
     TooManyRequests,
     AddressNotFound,
 )
-from domain.data_init import DataEncryptedError
+from domain.data_init import DataEncryptedError, MigrationAheadOfTime
 from domain.dezimal import Dezimal
+
+
+def _finite(value: float):
+    return value if math.isfinite(value) else None
 
 
 def _to_jsonable(value):
@@ -42,14 +57,17 @@ def _to_jsonable(value):
     if is_dataclass(value):
         return _to_jsonable(asdict(value))
 
-    if isinstance(value, (str, int, float, bool)):
+    if isinstance(value, float):
+        return _finite(value)
+
+    if isinstance(value, (str, int, bool)):
         return value
 
     if isinstance(value, Dezimal):
-        return float(value)
+        return _finite(float(value))
 
     if isinstance(value, Decimal):
-        return float(value)
+        return _finite(float(value))
 
     if isinstance(value, UUID):
         return str(value)
@@ -73,6 +91,15 @@ def _to_jsonable(value):
         return [_to_jsonable(v) for v in value]
 
     return value
+
+
+# The Pyodide bridge turns None into undefined (dropping keys), so JSON travels as text
+def _json_response(status, data, headers):
+    try:
+        body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return {"status": status, "data": data, "headers": headers}
+    return {"status": status, "json": body, "headers": headers}
 
 
 async def handle_request(router, method, path, body, headers):
@@ -134,7 +161,7 @@ async def handle_request(router, method, path, body, headers):
         if "Content-Type" not in headers:
             headers["Content-Type"] = "application/json"
 
-        return {"status": status, "data": data, "headers": headers}
+        return _json_response(status, data, headers)
 
     except Exception as e:
         status = 500
@@ -147,6 +174,25 @@ async def handle_request(router, method, path, body, headers):
         elif isinstance(e, TransactionNotFound):
             status = 404
             data = {"code": "TX_NOT_FOUND", "message": str(e)}
+        elif isinstance(e, LabelNotFound):
+            status = 404
+            data = {"code": "LABEL_NOT_FOUND"}
+        elif isinstance(e, LabelingRuleNotFound):
+            status = 404
+            data = {"code": "LABELING_RULE_NOT_FOUND"}
+        elif isinstance(e, InvalidLabelingRule):
+            status = 400
+            data = {"code": "INVALID_LABELING_RULE", "message": e.details}
+        elif isinstance(e, ExternalLabelingUnavailable):
+            status = 502
+            data = {"code": "EXTERNAL_LABELING_UNAVAILABLE", "message": e.details}
+        elif isinstance(e, AIProviderError):
+            status = 502
+            data = {
+                "code": "AI_PROVIDER_ERROR",
+                "reason": e.code.value,
+                "message": e.details,
+            }
         elif isinstance(e, InvalidUserCredentials):
             status = 401
             data = {"code": "INVALID_CREDENTIALS", "message": str(e)}
@@ -166,15 +212,14 @@ async def handle_request(router, method, path, body, headers):
             status = 404
             data = {"code": "INTEGRATION_NOT_FOUND", "message": str(e)}
         elif isinstance(e, IntegrationSetupError):
-            status = (
-                401
-                if e.code
-                in (
-                    IntegrationSetupErrorCode.INVALID_CREDENTIALS,
-                    IntegrationSetupErrorCode.INVALID_PRIVATE_KEY,
-                )
-                else 500
-            )
+            if e.code in INTEGRATION_SETUP_UNAUTHORIZED_CODES:
+                status = 401
+            elif e.code in INTEGRATION_SETUP_BAD_REQUEST_CODES:
+                status = 400
+            elif e.code == IntegrationSetupErrorCode.UNREACHABLE:
+                status = 502
+            else:
+                status = 500
             data = {"code": e.code.value}
         elif isinstance(e, ExternalIntegrationRequired):
             status = 409
@@ -209,6 +254,22 @@ async def handle_request(router, method, path, body, headers):
         elif isinstance(e, BackupTransferFailed):
             status = 502
             data = {"code": "BACKUP_TRANSFER_FAILED", "message": str(e)}
+        elif isinstance(e, UnsupportedBackupVersion):
+            status = 409
+            details = {}
+            if e.remote_schema_revision is not None:
+                details["remote_schema_revision"] = e.remote_schema_revision
+            if e.remote_schema_hash is not None:
+                details["remote_schema_hash"] = e.remote_schema_hash
+            data = {"code": "UNSUPPORTED_BACKUP_VERSION", "message": str(e)}
+            if details:
+                data["details"] = details
+        elif isinstance(e, UnsupportedBackupProtocol):
+            status = 409
+            data = {"code": "UNSUPPORTED_BACKUP_PROTOCOL", "message": str(e)}
+        elif isinstance(e, MigrationAheadOfTime):
+            status = 503
+            data = {"code": "UNSUPPORTED_BACKUP_VERSION", "message": str(e)}
         elif isinstance(e, PermissionDenied):
             status = 403
             data = {"code": "PERMISSION_DENIED", "message": str(e)}
@@ -219,13 +280,13 @@ async def handle_request(router, method, path, body, headers):
         router.logger.exception(f"Error handling {method} {path}")
 
         reporter = getattr(router, "error_reporter", None)
-        if reporter is not None:
+        if reporter is not None and data["code"] == "UNEXPECTED_ERROR":
             reporter.capture_exception(
                 original, tags={"http_method": method, "route": clean_path}
             )
 
-        return {
-            "status": status,
-            "data": _to_jsonable(data),
-            "headers": {"Content-Type": "application/json"},
-        }
+        return _json_response(
+            status,
+            _to_jsonable(data),
+            {"Content-Type": "application/json"},
+        )

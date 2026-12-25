@@ -2,6 +2,7 @@ import {
   EntitiesResponse,
   LoginRequest,
   FetchRequest,
+  Feature,
   FetchResponse,
   LoginResponse,
   AuthRequest,
@@ -13,6 +14,9 @@ import {
   SaveCommodityRequest,
   ImportResult,
   ExternalIntegrations,
+  ExternalIntegrationConnectionResult,
+  ExternalIntegrationConnectionPoll,
+  CompleteIntegrationOAuthRequest,
   PeriodicFlow,
   PendingFlow,
   CreatePeriodicFlowRequest,
@@ -46,6 +50,7 @@ import {
   TemplateCreatePayload,
   TemplateUpdatePayload,
   TemplateFeatureDefinition,
+  TemplateFieldsSuggestion,
   FileExportRequest,
   FileImportRequest,
   MoneyEvents,
@@ -73,6 +78,14 @@ import {
   ManualContributionsRequest,
 } from "../types/contributions"
 import type {
+  ExpenseAnalysisConfig,
+  FinancialOverview,
+  SpendingAnalysis,
+  SpendingChange,
+  SpendingMovement,
+  SpendingReview,
+} from "../types/expenseAnalysis"
+import type {
   MarketForecastClosedPositionsResponse,
   MarketForecastPnlResponse,
   MarketForecastPnlInterval,
@@ -80,6 +93,7 @@ import type {
 import {
   EntitiesPosition,
   PositionQueryRequest,
+  ProductType,
   UpdatePositionRequest,
 } from "../types/position"
 import type {
@@ -99,10 +113,47 @@ import {
   TransactionsResult,
   ManualTransactionPayload,
 } from "../types/transactions"
+import type {
+  Label,
+  LabelsResponse,
+  SaveLabelRequest,
+  LabelingRulesResponse,
+  SaveLabelingRuleRequest,
+  SavedLabelingRule,
+  LabelingRuleConditions,
+  LabelingRulePreview,
+  UpdateTransactionLabelsRequest,
+  RelabelRequest,
+  RelabelResult,
+} from "../types/labeling"
+import type {
+  AIModels,
+  AIModelValidation,
+  AIProviders,
+  AIServerInfo,
+  AITask,
+  DownloadLocalModelRequest,
+  HuggingFaceQuants,
+  ImportedLocalModel,
+  LocalModelsOverview,
+} from "../types/ai"
+import type {
+  CashflowQuery,
+  CashflowSummary,
+  RecurringMovements,
+  RecurringMovementsQuery,
+  IgnoreRecurringMovementRequest,
+  IgnoredRecurringMovement,
+} from "../types/cashflow"
+import type {
+  McpConfig,
+  McpConfigResponse,
+  UpdateMcpConfigRequest,
+} from "../types/mcp"
 import { handleApiError } from "@/utils/apiErrors"
 import { getApiClient } from "./apiClient"
 import { setTelemetryContext } from "@/lib/telemetry"
-import { AppSettings } from "@/context/AppContext"
+import { AppSettings, type SettingsKey } from "@/context/AppContext"
 import {
   triggerDeferredInit,
   isBackgroundUpdateAvailable,
@@ -187,10 +238,12 @@ export async function exportFile(
 
 export async function importFile(
   request: FileImportRequest,
-  file: File,
+  file: File | null,
 ): Promise<ImportResult> {
   const formData = new FormData()
-  formData.append("file", file)
+  if (file) {
+    formData.append("file", file)
+  }
   formData.append("feature", request.feature)
   formData.append("product", request.product)
   if (request.datetime_format) {
@@ -200,12 +253,25 @@ export async function importFile(
     formData.append("dateFormat", request.date_format)
   }
   formData.append("numberFormat", request.number_format)
-  formData.append("templateId", request.templateId)
+  if (request.templateId) {
+    formData.append("templateId", request.templateId)
+  } else if (request.templateFields && request.templateFields.length > 0) {
+    formData.append("templateFields", JSON.stringify(request.templateFields))
+  }
   if (
     request.templateParams &&
     Object.keys(request.templateParams).length > 0
   ) {
     formData.append("templateParams", JSON.stringify(request.templateParams))
+  }
+  if (request.useAi) {
+    formData.append("useAi", "true")
+  }
+  if (request.aiInstructions) {
+    formData.append("aiInstructions", request.aiInstructions)
+  }
+  if (request.previewToken) {
+    formData.append("previewToken", request.previewToken)
   }
 
   let path = "/data/import/file"
@@ -228,6 +294,18 @@ export async function getTemplateFields(): Promise<
   return (await getApiClient()).get("/templates/fields")
 }
 
+export async function suggestTemplateFields(
+  file: File,
+  feature: Feature,
+  product: ProductType,
+): Promise<TemplateFieldsSuggestion> {
+  const formData = new FormData()
+  formData.append("file", file)
+  formData.append("feature", feature)
+  formData.append("product", product)
+  return (await getApiClient()).post("/templates/suggest", formData)
+}
+
 export async function createTemplate(
   payload: TemplateCreatePayload,
 ): Promise<Template | null> {
@@ -244,11 +322,16 @@ export async function deleteTemplate(id: string): Promise<void> {
   return (await getApiClient()).delete(`/templates/${id}`)
 }
 
-export async function getSettings(): Promise<AppSettings> {
-  return (await getApiClient()).get("/settings")
+export async function getSettings(
+  keys?: SettingsKey[],
+): Promise<Partial<AppSettings>> {
+  const params = new URLSearchParams()
+  keys?.forEach(key => params.append("key", key))
+  const queryString = params.toString() ? `?${params.toString()}` : ""
+  return (await getApiClient()).get(`/settings${queryString}`)
 }
 
-export async function saveSettings(settings: any) {
+export async function saveSettings(settings: Partial<AppSettings>) {
   return (await getApiClient()).post("/settings", settings)
 }
 
@@ -290,7 +373,12 @@ export async function login(
   authRequest: AuthRequest,
 ): Promise<{ code: AuthResultCode; message?: string }> {
   try {
-    await (await getApiClient()).post("/login", authRequest)
+    const client = await getApiClient()
+    const data = await client.post<{ token?: string } | null>(
+      "/login",
+      authRequest,
+    )
+    if (data?.token) client.setSessionToken(data.token, authRequest.remember)
     return { code: AuthResultCode.SUCCESS }
   } catch (error: any) {
     console.error("Login error:", error)
@@ -319,7 +407,9 @@ export const changePassword = async (
 }
 
 export async function logout(): Promise<void> {
-  return (await getApiClient()).post("/logout")
+  const client = await getApiClient()
+  await client.post("/logout")
+  client.setSessionToken(null)
 }
 
 export async function getContributions(
@@ -372,10 +462,301 @@ export async function getTransactions(
     if (queryParams.historic_entry_id) {
       params.append("historic_entry_id", queryParams.historic_entry_id)
     }
+    queryParams.labels?.forEach(label => params.append("label", label))
+    queryParams.excluded_labels?.forEach(label =>
+      params.append("exclude_label", label),
+    )
+    if (queryParams.unlabeled) params.append("unlabeled", "true")
+    if (queryParams.search?.trim()) {
+      params.append("search", queryParams.search.trim())
+    }
   }
 
   const queryString = params.toString() ? `?${params.toString()}` : ""
   return (await getApiClient()).get(`/transactions${queryString}`)
+}
+
+export async function getLabels(): Promise<LabelsResponse> {
+  return (await getApiClient()).get("/labels")
+}
+
+export async function createLabel(request: SaveLabelRequest): Promise<Label> {
+  return (await getApiClient()).post("/labels", request)
+}
+
+export async function updateLabel(
+  labelId: string,
+  request: SaveLabelRequest,
+): Promise<void> {
+  return (await getApiClient()).put(`/labels/${labelId}`, request)
+}
+
+export async function deleteLabel(labelId: string): Promise<void> {
+  return (await getApiClient()).delete(`/labels/${labelId}`)
+}
+
+export async function getLabelingRules(): Promise<LabelingRulesResponse> {
+  return (await getApiClient()).get("/labeling/rules")
+}
+
+export async function createLabelingRule(
+  request: SaveLabelingRuleRequest,
+): Promise<SavedLabelingRule> {
+  return (await getApiClient()).post("/labeling/rules", request)
+}
+
+export async function updateLabelingRule(
+  ruleId: string,
+  request: SaveLabelingRuleRequest,
+): Promise<SavedLabelingRule> {
+  return (await getApiClient()).put(`/labeling/rules/${ruleId}`, request)
+}
+
+export async function deleteLabelingRule(ruleId: string): Promise<void> {
+  return (await getApiClient()).delete(`/labeling/rules/${ruleId}`)
+}
+
+export async function previewLabelingRule(
+  conditions: LabelingRuleConditions[],
+  limit = 10,
+): Promise<LabelingRulePreview> {
+  return (await getApiClient()).post("/labeling/rules/preview", {
+    conditions,
+    limit,
+  })
+}
+
+export async function relabelTransactions(
+  request: RelabelRequest,
+): Promise<RelabelResult> {
+  return (await getApiClient()).post("/labeling/relabel", request)
+}
+
+export async function updateTransactionLabels(
+  txId: string,
+  request: UpdateTransactionLabelsRequest,
+): Promise<void> {
+  return (await getApiClient()).put(`/transactions/${txId}/labels`, request)
+}
+
+export async function getAIProviders(task?: AITask): Promise<AIProviders> {
+  return (await getApiClient()).get(
+    task ? `/ai/providers?task=${encodeURIComponent(task)}` : "/ai/providers",
+  )
+}
+
+export async function getAIModels(
+  providerId: string,
+  task?: AITask,
+): Promise<AIModels> {
+  const path = `/ai/providers/${encodeURIComponent(providerId)}/models`
+  return (await getApiClient()).get(
+    task ? `${path}?task=${encodeURIComponent(task)}` : path,
+  )
+}
+
+export async function getLocalModels(
+  refresh = false,
+): Promise<LocalModelsOverview> {
+  return (await getApiClient()).get(
+    refresh ? "/ai/local/models?refresh=1" : "/ai/local/models",
+  )
+}
+
+export async function downloadLocalModel(
+  request: DownloadLocalModelRequest,
+): Promise<void> {
+  return (await getApiClient()).post("/ai/local/models/download", request)
+}
+
+export async function deleteLocalModel(
+  modelId: string,
+  visionOnly = false,
+): Promise<void> {
+  const query = `model_id=${encodeURIComponent(modelId)}`
+  return (await getApiClient()).delete(
+    `/ai/local/models?${visionOnly ? `${query}&vision_only=true` : query}`,
+  )
+}
+
+export async function importLocalModel(
+  path: string,
+): Promise<ImportedLocalModel> {
+  return (await getApiClient()).post("/ai/local/models/import", { path })
+}
+
+export async function getHuggingFaceQuants(
+  repo: string,
+): Promise<HuggingFaceQuants> {
+  return (await getApiClient()).get(
+    `/ai/local/huggingface/quants?repo=${encodeURIComponent(repo)}`,
+  )
+}
+
+export async function validateAIModel(
+  provider: string,
+  model: string,
+  task: AITask,
+  upstreamProvider?: string | null,
+): Promise<AIModelValidation> {
+  return (await getApiClient()).post("/ai/models/validate", {
+    provider,
+    model,
+    task,
+    upstream_provider: upstreamProvider || null,
+  })
+}
+
+export async function getAIServerInfo(provider: string): Promise<AIServerInfo> {
+  return (await getApiClient()).get(
+    `/ai/providers/${encodeURIComponent(provider)}/server`,
+  )
+}
+
+export async function getCashflowSummary(
+  query: CashflowQuery,
+): Promise<CashflowSummary> {
+  const params = new URLSearchParams()
+  params.append("currency", query.currency)
+  params.append("from_date", query.from_date)
+  params.append("to_date", query.to_date)
+  if (query.granularity) params.append("granularity", query.granularity)
+  query.entities?.forEach(entity => params.append("entity", entity))
+  return (await getApiClient()).get(`/cashflow?${params.toString()}`)
+}
+
+export async function getRecurringMovements(
+  query: RecurringMovementsQuery,
+): Promise<RecurringMovements> {
+  const params = new URLSearchParams()
+  params.append("currency", query.currency)
+  if (query.lookback_months) {
+    params.append("lookback_months", query.lookback_months.toString())
+  }
+  if (query.type) params.append("type", query.type)
+  query.entities?.forEach(entity => params.append("entity", entity))
+  return (await getApiClient()).get(`/cashflow/recurring?${params.toString()}`)
+}
+
+export async function ignoreRecurringMovement(
+  request: IgnoreRecurringMovementRequest,
+): Promise<IgnoredRecurringMovement> {
+  return (await getApiClient()).post("/cashflow/recurring/ignored", request)
+}
+
+export async function restoreRecurringMovement(
+  ignoredId: string,
+): Promise<void> {
+  return (await getApiClient()).delete(
+    `/cashflow/recurring/ignored/${ignoredId}`,
+  )
+}
+
+export type CategorizerProvider = "openrouter" | "direct"
+
+export interface CategorizerStatus {
+  connected: boolean
+  provider: CategorizerProvider | null
+  keyHint: string | null
+}
+
+export interface CategorizerAssignment {
+  id: string
+  category: string
+  confidence: number | null
+}
+
+export async function getCategorizerStatus(): Promise<CategorizerStatus> {
+  return (await getApiClient()).get("/analysis/categorizer")
+}
+
+export async function connectCategorizer(
+  provider: CategorizerProvider,
+  apiKey: string,
+): Promise<CategorizerStatus> {
+  return (await getApiClient()).put("/analysis/categorizer", {
+    provider,
+    apiKey,
+  })
+}
+
+export async function disconnectCategorizer(): Promise<void> {
+  return (await getApiClient()).delete("/analysis/categorizer")
+}
+
+export async function categorizePayments(
+  transactions: {
+    id: string
+    concept: string
+    amount: number
+    currency: string
+    date: string
+    entityName: string
+  }[],
+  context?: string,
+): Promise<{ assignments: CategorizerAssignment[] }> {
+  const trimmed = context?.trim()
+  const body: Record<string, unknown> = { transactions }
+  if (trimmed) body.context = trimmed
+  return (await getApiClient()).post("/analysis/categorize", body)
+}
+
+export interface SpendingQuery {
+  from: string
+  to: string
+  currency: string
+  entityId?: string | null
+  category?: string | null
+}
+
+const spendingParams = (query: Partial<SpendingQuery>): string => {
+  const params = new URLSearchParams()
+  if (query.from) params.set("from_date", query.from)
+  if (query.to) params.set("to_date", query.to)
+  if (query.currency) params.set("currency", query.currency)
+  if (query.entityId) params.set("entity", query.entityId)
+  if (query.category) params.set("category", query.category)
+  return params.toString()
+}
+
+export async function getSpendingAnalysis(
+  query: SpendingQuery,
+): Promise<SpendingAnalysis> {
+  return (await getApiClient()).get(
+    `/spending/analysis?${spendingParams(query)}`,
+  )
+}
+
+export async function getSpendingMovements(
+  query: SpendingQuery,
+): Promise<{ movements: SpendingMovement[] }> {
+  return (await getApiClient()).get(
+    `/spending/movements?${spendingParams(query)}`,
+  )
+}
+
+export async function getSpendingReview(
+  query: SpendingQuery,
+): Promise<SpendingReview> {
+  return (await getApiClient()).get(`/spending/review?${spendingParams(query)}`)
+}
+
+export async function getFinancialOverview(
+  currency: string,
+): Promise<FinancialOverview> {
+  return (await getApiClient()).get(
+    `/spending/overview?${spendingParams({ currency })}`,
+  )
+}
+
+export async function getSpendingConfig(): Promise<ExpenseAnalysisConfig> {
+  return (await getApiClient()).get("/spending/config")
+}
+
+export async function updateSpending(
+  change: SpendingChange,
+): Promise<ExpenseAnalysisConfig> {
+  return (await getApiClient()).post("/spending/changes", change)
 }
 
 export async function getMarketForecastPnl(
@@ -461,7 +842,12 @@ export async function signup(
   authRequest: AuthRequest,
 ): Promise<{ success: boolean }> {
   try {
-    await (await getApiClient()).post("/signup", authRequest)
+    const client = await getApiClient()
+    const data = await client.post<{ token?: string } | null>(
+      "/signup",
+      authRequest,
+    )
+    if (data?.token) client.setSessionToken(data.token, authRequest.remember)
     return { success: true }
   } catch (error: any) {
     console.error("Signup error:", error)
@@ -598,10 +984,32 @@ export async function getExternalIntegrations(): Promise<ExternalIntegrations> {
 export async function setupIntegration(
   integrationId: string,
   payload: Record<string, string>,
-): Promise<void> {
+  completionUrl?: string,
+): Promise<ExternalIntegrationConnectionResult | null> {
   return (await getApiClient()).post(`/integrations/${integrationId}`, {
     payload,
+    completion_url: completionUrl,
   })
+}
+
+export async function completeIntegrationOAuth(
+  integrationId: string,
+  request: CompleteIntegrationOAuthRequest,
+): Promise<void> {
+  return (await getApiClient()).post(
+    `/integrations/${integrationId}/oauth/complete`,
+    request,
+  )
+}
+
+export async function pollIntegrationDevice(
+  integrationId: string,
+  flowId: string,
+): Promise<ExternalIntegrationConnectionPoll> {
+  return (await getApiClient()).post(
+    `/integrations/${integrationId}/device/poll`,
+    { flow_id: flowId },
+  )
 }
 
 export async function disableIntegration(integrationId: string): Promise<void> {
@@ -836,8 +1244,12 @@ export async function disconnectExternalEntity(
 
 export async function fetchExternalEntity(
   externalEntityId: string,
+  options?: { features: Feature[]; deep?: boolean },
 ): Promise<FetchResponse> {
-  return (await getApiClient()).post(`/data/fetch/external/${externalEntityId}`)
+  return (await getApiClient()).post(
+    `/data/fetch/external/${externalEntityId}`,
+    options,
+  )
 }
 
 export async function getInstruments(
@@ -894,6 +1306,20 @@ export async function getNetworthTimeline(
   return (await getApiClient()).get(
     `/networth-timeline${queryString ? `?${queryString}` : ""}`,
   )
+}
+
+export async function getMcpConfig(): Promise<McpConfigResponse> {
+  return (await getApiClient()).get("/mcp/config")
+}
+
+export async function updateMcpConfig(
+  request: UpdateMcpConfigRequest,
+): Promise<McpConfig> {
+  return (await getApiClient()).put("/mcp/config", request)
+}
+
+export async function regenerateMcpToken(): Promise<McpConfig> {
+  return (await getApiClient()).post("/mcp/config/token")
 }
 
 export async function getGainsTimeline(

@@ -6,6 +6,7 @@ import {
   FileText,
   FileMinus,
   Repeat,
+  GitFork,
   ArrowLeftRight,
   Undo,
   BarChart3,
@@ -19,6 +20,7 @@ import {
   House,
   Home,
   ArrowDownRight,
+  ArrowDownLeft,
   ArrowUpRight,
   Wallet,
   CreditCard,
@@ -207,6 +209,8 @@ export function getIconForProductType(
 export const getIconForTxType = (txType: TxType, size: string = "h-4 w-4") => {
   const iconClass = size
   switch (txType) {
+    case TxType.SPLIT:
+      return <GitFork className={iconClass} />
     case TxType.BUY:
       return <TrendingUp className={iconClass} />
     case TxType.SELL:
@@ -236,6 +240,10 @@ export const getIconForTxType = (txType: TxType, size: string = "h-4 w-4") => {
       return <Undo className={iconClass} />
     case TxType.FEE:
       return <FileMinus className={iconClass} />
+    case TxType.INFLOW:
+      return <ArrowDownLeft className={iconClass} />
+    case TxType.OUTFLOW:
+      return <ArrowUpRight className={iconClass} />
     default:
       return <DollarSign className={iconClass} />
   }
@@ -281,7 +289,7 @@ export const getAccountTypeIcon = (type: AccountType) => {
     case AccountType.CHECKING:
       return <Wallet className="h-4 w-4" />
     case AccountType.SAVINGS:
-      return <Building2 className="h-4 w-4" />
+      return <PiggyBank className="h-4 w-4" />
     case AccountType.BROKERAGE:
       return <TrendingUp className="h-4 w-4" />
     case AccountType.VIRTUAL_WALLET:

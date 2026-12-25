@@ -15,6 +15,8 @@ import {
   MarketForecastPositions,
   Credits,
   Loan,
+  Card,
+  CardType,
 } from "@/types/position"
 import { TransactionsResult, TxType } from "@/types/transactions"
 import { formatCurrency, formatDate, formatGainLoss } from "@/lib/formatters"
@@ -549,9 +551,13 @@ const sumMarketForecastValues = (
 export const getTransactionDisplayType = (
   txType: TxType,
   amount?: number,
-): "in" | "out" => {
+): "in" | "out" | "neutral" => {
   if (amount != null && amount < 0) {
     return "out"
+  }
+
+  if (txType === TxType.SPLIT) {
+    return amount == null || amount === 0 ? "neutral" : "in"
   }
 
   if (
@@ -566,6 +572,7 @@ export const getTransactionDisplayType = (
       TxType.SWITCH_TO,
       TxType.TRANSFER_IN,
       TxType.FEE,
+      TxType.OUTFLOW,
     ].includes(txType)
   ) {
     return "out"
@@ -573,6 +580,19 @@ export const getTransactionDisplayType = (
     return "in"
   }
 }
+
+export const shouldDisplayTransactionAmount = (
+  txType: TxType,
+  amount: number,
+): boolean =>
+  amount !== 0 ||
+  ![
+    TxType.SWAP_FROM,
+    TxType.SWAP_TO,
+    TxType.RIGHT_ISSUE,
+    TxType.RIGHT_SELL,
+    TxType.SPLIT,
+  ].includes(txType)
 
 export const getTransactionDisplayAmount = (
   amount: number,
@@ -592,7 +612,7 @@ export const getTransactionDisplaySign = (
   if (getTransactionDisplayType(txType, amount) === "in") {
     return "+"
   }
-  if (txType === TxType.FEE) {
+  if (txType === TxType.FEE || txType === TxType.OUTFLOW) {
     return "-"
   }
   return ""
@@ -655,6 +675,20 @@ export interface StockFundPosition {
   issuer?: string | null
 }
 
+// Mirrors the backend gains timeline fund key: COALESCE(NULLIF(isin, ''), name)
+export function getFundAssetKey(
+  position: Pick<StockFundPosition, "isin" | "name">,
+): string {
+  return position.isin || position.name
+}
+
+// Mirrors the backend gains timeline stock key: COALESCE(NULLIF(isin, ''), NULLIF(ticker, ''), name)
+export function getStockAssetKey(
+  position: Pick<StockFundPosition, "isin" | "symbol" | "name">,
+): string {
+  return position.isin || position.symbol || position.name
+}
+
 export interface CryptoPosition {
   symbol: string
   name: string
@@ -710,7 +744,7 @@ export interface GroupedTransaction {
   formattedAmount: string
   type: TxType
   product_type: string
-  displayType: "in" | "out"
+  displayType: "in" | "out" | "neutral"
   displaySign: "+" | "-" | ""
   entity: string
 }
@@ -3435,7 +3469,7 @@ export const getUnlinkedLoansOutstanding = (
   return total
 }
 
-export const getTotalCardUsed = (
+export const getTotalCreditCardUsed = (
   positionsData: EntitiesPosition | null,
   targetCurrency: string,
   exchangeRates: ExchangeRates,
@@ -3447,7 +3481,8 @@ export const getTotalCardUsed = (
     .forEach((entityPosition: any) => {
       const cardsProduct = entityPosition.products?.[ProductType.CARD]
       if (cardsProduct?.entries) {
-        cardsProduct.entries.forEach((card: any) => {
+        cardsProduct.entries.forEach((card: Card) => {
+          if (card.type !== CardType.CREDIT) return
           total += convertCurrency(
             card.used || 0,
             card.currency,
@@ -3624,7 +3659,7 @@ export const computeAdjustedKpis = (
       )
     : 0
   const cardUsed = options.includeCardExpenses
-    ? getTotalCardUsed(positionsData, targetCurrency, exchangeRates)
+    ? getTotalCreditCardUsed(positionsData, targetCurrency, exchangeRates)
     : 0
   const loansOutstanding = options.includeLoans
     ? getUnlinkedLoansOutstanding(
@@ -3719,7 +3754,7 @@ export const computeForecastKpis = (
     : 0
 
   const cardUsed = options.includeCardExpenses
-    ? getTotalCardUsed(forecastPositions, targetCurrency, exchangeRates)
+    ? getTotalCreditCardUsed(forecastPositions, targetCurrency, exchangeRates)
     : 0
   const loansOutstanding = options.includeLoans
     ? getUnlinkedLoansOutstanding(

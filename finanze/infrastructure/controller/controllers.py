@@ -7,6 +7,9 @@ from domain.use_cases.change_user_password import ChangeUserPassword
 from domain.use_cases.complete_external_entity_connection import (
     CompleteExternalEntityConnection,
 )
+from domain.use_cases.complete_external_integration_connection import (
+    CompleteExternalIntegrationConnection,
+)
 from domain.use_cases.connect_crypto_wallet import ConnectCryptoWallet
 from domain.use_cases.connect_external_entity import ConnectExternalEntity
 from domain.use_cases.connect_external_integration import ConnectExternalIntegration
@@ -24,12 +27,18 @@ from domain.use_cases.disconnect_entity import DisconnectEntity
 from domain.use_cases.disconnect_external_integration import (
     DisconnectExternalIntegration,
 )
+from domain.use_cases.poll_external_integration_connection import (
+    PollExternalIntegrationConnection,
+)
 from domain.use_cases.export_file import ExportFile
 from domain.use_cases.export_sheets import ExportSheets
 from domain.use_cases.fetch_crypto_data import FetchCryptoData
 from domain.use_cases.fetch_external_financial_data import FetchExternalFinancialData
 from domain.use_cases.fetch_financial_data import FetchFinancialData
 from domain.use_cases.forecast import Forecast
+from domain.use_cases.forward_integration_oauth_callback import (
+    ForwardIntegrationOAuthCallback,
+)
 from domain.use_cases.get_available_entities import GetAvailableEntities
 from domain.use_cases.get_available_external_entities import (
     GetAvailableExternalEntities,
@@ -45,6 +54,9 @@ from domain.use_cases.get_external_integrations import GetExternalIntegrations
 from domain.use_cases.get_historic import GetHistoric
 from domain.use_cases.get_gains_timeline import GetGainsTimeline
 from domain.use_cases.get_networth_timeline import GetNetworthTimeline
+from domain.use_cases.get_mcp_config import GetMcpConfig
+from domain.use_cases.update_mcp_config import UpdateMcpConfig
+from domain.use_cases.regenerate_mcp_token import RegenerateMcpToken
 from domain.use_cases.get_instrument_info import GetInstrumentInfo
 from domain.use_cases.get_instruments import GetInstruments
 from domain.use_cases.get_money_events import GetMoneyEvents
@@ -83,6 +95,7 @@ from domain.use_cases.delete_pending_flow import DeletePendingFlow
 from domain.use_cases.settle_pending_flow import SettlePendingFlow
 from domain.use_cases.save_periodic_flow import SavePeriodicFlow
 from domain.use_cases.search_crypto_assets import SearchCryptoAssets
+from domain.use_cases.suggest_template_fields import SuggestTemplateFields
 from domain.use_cases.update_contributions import UpdateContributions
 from domain.use_cases.update_crypto_wallet import UpdateCryptoWalletConnection
 from domain.use_cases.update_manual_transaction import UpdateManualTransaction
@@ -97,7 +110,86 @@ from domain.use_cases.update_tracked_loans import UpdateTrackedLoans
 from domain.use_cases.upload_backup import UploadBackup
 from domain.use_cases.user_login import UserLogin
 from domain.use_cases.user_logout import UserLogout
+from domain.use_cases.create_label import CreateLabel
+from domain.use_cases.create_labeling_rule import CreateLabelingRule
+from domain.use_cases.delete_label import DeleteLabel
+from domain.use_cases.delete_labeling_rule import DeleteLabelingRule
+from domain.use_cases.get_ai_providers import GetAIProviders
+from domain.use_cases.get_ai_models import GetAIModels
+from domain.use_cases.get_local_models import GetLocalModels
+from domain.use_cases.download_local_model import DownloadLocalModel
+from domain.use_cases.delete_local_model import DeleteLocalModel
+from domain.use_cases.list_hugging_face_quants import ListHuggingFaceQuants
+from domain.use_cases.import_local_model import ImportLocalModel
+from domain.use_cases.get_labeling_rules import GetLabelingRules
+from domain.use_cases.get_labels import GetLabels
+from domain.use_cases.preview_labeling_rule import PreviewLabelingRule
+from domain.use_cases.relabel_transactions import RelabelTransactions
+from domain.use_cases.update_label import UpdateLabel
+from domain.use_cases.update_labeling_rule import UpdateLabelingRule
+from domain.use_cases.update_transaction_labels import UpdateTransactionLabels
+from domain.use_cases.validate_ai_model import ValidateAIModel
+from domain.use_cases.get_ai_server_info import GetAIServerInfo
+from application.use_cases.categorizer import CategorizerService
+from domain.use_cases.spending import Spending
+from domain.use_cases.get_cashflow_summary import GetCashflowSummary
+from domain.use_cases.get_recurring_movements import GetRecurringMovements
+from domain.use_cases.ignore_recurring_movement import IgnoreRecurringMovement
+from domain.use_cases.restore_recurring_movement import RestoreRecurringMovement
 from infrastructure.controller.config import QuartApp
+from infrastructure.controller.routes.categorizer import (
+    categorize_payments,
+    connect_categorizer,
+    disconnect_categorizer,
+    get_categorizer,
+)
+from infrastructure.controller.routes.spending import (
+    financial_overview,
+    spending_analysis,
+    spending_business,
+    spending_config,
+    spending_insights,
+    spending_movements,
+    spending_review,
+    spending_trends,
+    update_spending,
+)
+from infrastructure.controller.routes.cashflow_summary import cashflow_summary
+from infrastructure.controller.routes.recurring_movements import recurring_movements
+from infrastructure.controller.routes.ignore_recurring_movement import (
+    ignore_recurring_movement,
+)
+from infrastructure.controller.routes.restore_recurring_movement import (
+    restore_recurring_movement,
+)
+from infrastructure.controller.routes.create_label import create_label
+from infrastructure.controller.routes.create_labeling_rule import create_labeling_rule
+from infrastructure.controller.routes.delete_label import delete_label
+from infrastructure.controller.routes.delete_labeling_rule import delete_labeling_rule
+from infrastructure.controller.routes.get_ai_providers import get_ai_providers
+from infrastructure.controller.routes.get_ai_models import get_ai_models
+from infrastructure.controller.routes.get_local_models import get_local_models
+from infrastructure.controller.routes.download_local_model import (
+    download_local_model,
+)
+from infrastructure.controller.routes.delete_local_model import delete_local_model
+from infrastructure.controller.routes.list_hugging_face_quants import (
+    list_hugging_face_quants,
+)
+from infrastructure.controller.routes.import_local_model import import_local_model
+from infrastructure.controller.routes.get_labeling_rules import get_labeling_rules
+from infrastructure.controller.routes.get_labels import get_labels
+from infrastructure.controller.routes.preview_labeling_rule import (
+    preview_labeling_rule,
+)
+from infrastructure.controller.routes.relabel_transactions import relabel_transactions
+from infrastructure.controller.routes.update_label import update_label
+from infrastructure.controller.routes.update_labeling_rule import update_labeling_rule
+from infrastructure.controller.routes.update_transaction_labels import (
+    update_transaction_labels,
+)
+from infrastructure.controller.routes.validate_ai_model import validate_ai_model
+from infrastructure.controller.routes.get_ai_server_info import get_ai_server_info
 from infrastructure.controller.routes.add_entity_login import add_entity_login
 from infrastructure.controller.routes.add_manual_transaction import (
     add_manual_transaction,
@@ -109,6 +201,9 @@ from infrastructure.controller.routes.change_user_password import change_user_pa
 from infrastructure.controller.routes.complete_external_entity_connection import (
     complete_external_entity_connection,
 )
+from infrastructure.controller.routes.complete_external_integration_connection import (
+    complete_external_integration_connection,
+)
 from infrastructure.controller.routes.connect_crypto_wallet import connect_crypto_wallet
 from infrastructure.controller.routes.connect_external_entity import (
     connect_external_entity,
@@ -117,6 +212,9 @@ from infrastructure.controller.routes.connect_external_integration import (
     connect_external_integration,
 )
 from infrastructure.controller.routes.contributions import contributions
+from infrastructure.controller.routes.forward_integration_oauth_callback import (
+    forward_integration_oauth_callback,
+)
 from infrastructure.controller.routes.create_real_estate import create_real_estate
 from infrastructure.controller.routes.create_template import create_template
 from infrastructure.controller.routes.delete_crypto_wallet import delete_crypto_wallet
@@ -190,6 +288,12 @@ from infrastructure.controller.routes.handle_cloud_auth import handle_cloud_auth
 from infrastructure.controller.routes.historic import get_historic
 from infrastructure.controller.routes.gains_timeline import gains_timeline
 from infrastructure.controller.routes.networth_timeline import networth_timeline
+from infrastructure.controller.routes.get_mcp_config import get_mcp_config
+from infrastructure.mcp.tool_catalog import McpToolCatalog
+from infrastructure.controller.routes.update_mcp_config import update_mcp_config
+from infrastructure.controller.routes.regenerate_mcp_token import (
+    regenerate_mcp_token,
+)
 from infrastructure.controller.routes.import_backup import import_backup
 from infrastructure.controller.routes.import_file import import_file_route
 from infrastructure.controller.routes.import_sheets import import_sheets
@@ -202,6 +306,9 @@ from infrastructure.controller.routes.market_forecast_closed_positions import (
 )
 from infrastructure.controller.routes.market_forecast_pnl import market_forecast_pnl
 from infrastructure.controller.routes.oauth_callback import oauth_callback
+from infrastructure.controller.routes.poll_external_integration_connection import (
+    poll_external_integration_connection,
+)
 from infrastructure.controller.routes.positions import positions
 from infrastructure.controller.routes.register_user import register_user
 from infrastructure.controller.routes.save_backup_settings import save_backup_settings
@@ -230,6 +337,9 @@ from infrastructure.controller.routes.update_tracked_loans import update_tracked
 from infrastructure.controller.routes.upload_backup import upload_backup
 from infrastructure.controller.routes.user_login import user_login
 from infrastructure.controller.routes.search_crypto_assets import search_crypto_assets
+from infrastructure.controller.routes.suggest_template_fields import (
+    suggest_template_fields,
+)
 
 
 async def register_routes(
@@ -273,6 +383,7 @@ async def register_routes(
     get_external_integrations_uc: GetExternalIntegrations,
     connect_external_integrations_uc: ConnectExternalIntegration,
     disconnect_external_integrations_uc: DisconnectExternalIntegration,
+    complete_external_integration_connection_uc: CompleteExternalIntegrationConnection,
     save_periodic_flow_uc: SavePeriodicFlow,
     update_periodic_flow_uc: UpdatePeriodicFlow,
     delete_periodic_flow_uc: DeletePeriodicFlow,
@@ -311,6 +422,7 @@ async def register_routes(
     delete_template_uc: DeleteTemplate,
     get_templates_uc: GetTemplates,
     get_template_fields_uc: GetTemplateFields,
+    suggest_template_fields_uc: SuggestTemplateFields,
     upload_backup_uc: UploadBackup,
     import_backup_uc: ImportBackup,
     get_backups_uc: GetBackups,
@@ -321,6 +433,38 @@ async def register_routes(
     get_euribor_rates_uc: GetEuriborRates,
     get_telemetry_consent_uc: GetTelemetryConsent,
     update_telemetry_consent_uc: UpdateTelemetryConsent,
+    get_labels_uc: GetLabels,
+    create_label_uc: CreateLabel,
+    update_label_uc: UpdateLabel,
+    delete_label_uc: DeleteLabel,
+    get_labeling_rules_uc: GetLabelingRules,
+    create_labeling_rule_uc: CreateLabelingRule,
+    update_labeling_rule_uc: UpdateLabelingRule,
+    delete_labeling_rule_uc: DeleteLabelingRule,
+    preview_labeling_rule_uc: PreviewLabelingRule,
+    relabel_transactions_uc: RelabelTransactions,
+    update_transaction_labels_uc: UpdateTransactionLabels,
+    get_ai_providers_uc: GetAIProviders,
+    get_ai_models_uc: GetAIModels,
+    validate_ai_model_uc: ValidateAIModel,
+    get_ai_server_info_uc: GetAIServerInfo,
+    get_cashflow_summary_uc: GetCashflowSummary,
+    get_recurring_movements_uc: GetRecurringMovements,
+    ignore_recurring_movement_uc: IgnoreRecurringMovement,
+    restore_recurring_movement_uc: RestoreRecurringMovement,
+    categorizer_service: CategorizerService,
+    spending_service: Spending,
+    get_mcp_config_uc: GetMcpConfig,
+    update_mcp_config_uc: UpdateMcpConfig,
+    regenerate_mcp_token_uc: RegenerateMcpToken,
+    mcp_tool_catalog: McpToolCatalog,
+    get_local_models_uc: GetLocalModels,
+    download_local_model_uc: DownloadLocalModel,
+    delete_local_model_uc: DeleteLocalModel,
+    list_hugging_face_quants_uc: ListHuggingFaceQuants,
+    import_local_model_uc: ImportLocalModel,
+    poll_external_integration_connection_uc: PollExternalIntegrationConnection,
+    forward_integration_oauth_callback_uc: ForwardIntegrationOAuthCallback,
 ):
     @app.route("/api/v1/login", methods=["POST"])
     async def user_login_route():
@@ -428,6 +572,156 @@ async def register_routes(
     async def transactions_route():
         return await transactions(get_transactions_uc)
 
+    @app.route("/api/v1/transactions/<tx_id>/labels", methods=["PUT"])
+    async def update_transaction_labels_route(tx_id: str):
+        return await update_transaction_labels(update_transaction_labels_uc, tx_id)
+
+    @app.route("/api/v1/labels", methods=["GET"])
+    async def get_labels_route():
+        return await get_labels(get_labels_uc)
+
+    @app.route("/api/v1/labels", methods=["POST"])
+    async def create_label_route():
+        return await create_label(create_label_uc)
+
+    @app.route("/api/v1/labels/<label_id>", methods=["PUT"])
+    async def update_label_route(label_id: str):
+        return await update_label(update_label_uc, label_id)
+
+    @app.route("/api/v1/labels/<label_id>", methods=["DELETE"])
+    async def delete_label_route(label_id: str):
+        return await delete_label(delete_label_uc, label_id)
+
+    @app.route("/api/v1/labeling/rules", methods=["GET"])
+    async def get_labeling_rules_route():
+        return await get_labeling_rules(get_labeling_rules_uc)
+
+    @app.route("/api/v1/labeling/rules", methods=["POST"])
+    async def create_labeling_rule_route():
+        return await create_labeling_rule(create_labeling_rule_uc)
+
+    @app.route("/api/v1/labeling/rules/preview", methods=["POST"])
+    async def preview_labeling_rule_route():
+        return await preview_labeling_rule(preview_labeling_rule_uc)
+
+    @app.route("/api/v1/labeling/rules/<rule_id>", methods=["PUT"])
+    async def update_labeling_rule_route(rule_id: str):
+        return await update_labeling_rule(update_labeling_rule_uc, rule_id)
+
+    @app.route("/api/v1/labeling/rules/<rule_id>", methods=["DELETE"])
+    async def delete_labeling_rule_route(rule_id: str):
+        return await delete_labeling_rule(delete_labeling_rule_uc, rule_id)
+
+    @app.route("/api/v1/labeling/relabel", methods=["POST"])
+    async def relabel_transactions_route():
+        return await relabel_transactions(relabel_transactions_uc)
+
+    @app.route("/api/v1/ai/providers", methods=["GET"])
+    async def get_ai_providers_route():
+        return await get_ai_providers(get_ai_providers_uc)
+
+    @app.route("/api/v1/ai/providers/<provider_id>/models", methods=["GET"])
+    async def get_ai_models_route(provider_id: str):
+        return await get_ai_models(get_ai_models_uc, provider_id)
+
+    @app.route("/api/v1/ai/models/validate", methods=["POST"])
+    async def validate_ai_model_route():
+        return await validate_ai_model(validate_ai_model_uc)
+
+    @app.route("/api/v1/ai/providers/<provider_id>/server", methods=["GET"])
+    async def get_ai_server_info_route(provider_id: str):
+        return await get_ai_server_info(get_ai_server_info_uc, provider_id)
+
+    @app.route("/api/v1/ai/local/models", methods=["GET"])
+    async def get_local_models_route():
+        return await get_local_models(get_local_models_uc)
+
+    @app.route("/api/v1/ai/local/models", methods=["DELETE"])
+    async def delete_local_model_route():
+        return await delete_local_model(delete_local_model_uc)
+
+    @app.route("/api/v1/ai/local/models/download", methods=["POST"])
+    async def download_local_model_route():
+        return await download_local_model(download_local_model_uc)
+
+    @app.route("/api/v1/ai/local/models/import", methods=["POST"])
+    async def import_local_model_route():
+        return await import_local_model(import_local_model_uc)
+
+    @app.route("/api/v1/ai/local/huggingface/quants", methods=["GET"])
+    async def list_hugging_face_quants_route():
+        return await list_hugging_face_quants(list_hugging_face_quants_uc)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["GET"])
+    async def get_categorizer_route():
+        return await get_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["PUT"])
+    async def connect_categorizer_route():
+        return await connect_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorizer", methods=["DELETE"])
+    async def disconnect_categorizer_route():
+        return await disconnect_categorizer(categorizer_service)
+
+    @app.route("/api/v1/analysis/categorize", methods=["POST"])
+    async def categorize_payments_route():
+        return await categorize_payments(categorizer_service)
+
+    @app.route("/api/v1/spending/analysis", methods=["GET"])
+    async def spending_analysis_route():
+        return await spending_analysis(spending_service)
+
+    @app.route("/api/v1/spending/movements", methods=["GET"])
+    async def spending_movements_route():
+        return await spending_movements(spending_service)
+
+    @app.route("/api/v1/spending/trends", methods=["GET"])
+    async def spending_trends_route():
+        return await spending_trends(spending_service)
+
+    @app.route("/api/v1/spending/insights", methods=["GET"])
+    async def spending_insights_route():
+        return await spending_insights(spending_service)
+
+    @app.route("/api/v1/spending/review", methods=["GET"])
+    async def spending_review_route():
+        return await spending_review(spending_service)
+
+    @app.route("/api/v1/spending/business", methods=["GET"])
+    async def spending_business_route():
+        return await spending_business(spending_service)
+
+    @app.route("/api/v1/spending/overview", methods=["GET"])
+    async def financial_overview_route():
+        return await financial_overview(spending_service)
+
+    @app.route("/api/v1/spending/config", methods=["GET"])
+    async def spending_config_route():
+        return await spending_config(spending_service)
+
+    @app.route("/api/v1/spending/changes", methods=["POST"])
+    async def update_spending_route():
+        return await update_spending(spending_service)
+
+    @app.route("/api/v1/cashflow", methods=["GET"])
+    async def cashflow_summary_route():
+        return await cashflow_summary(get_cashflow_summary_uc)
+
+    @app.route("/api/v1/cashflow/recurring", methods=["GET"])
+    async def recurring_movements_route():
+        return await recurring_movements(get_recurring_movements_uc)
+
+    @app.route("/api/v1/cashflow/recurring/ignored", methods=["POST"])
+    async def ignore_recurring_movement_route():
+        return await ignore_recurring_movement(ignore_recurring_movement_uc)
+
+    @app.route("/api/v1/cashflow/recurring/ignored/<ignored_id>", methods=["DELETE"])
+    async def restore_recurring_movement_route(ignored_id: str):
+        return await restore_recurring_movement(
+            restore_recurring_movement_uc, ignored_id
+        )
+
     @app.route("/api/v1/market-forecast/pnl", methods=["GET"])
     async def market_forecast_pnl_route():
         return await market_forecast_pnl(get_market_forecast_pnl_uc)
@@ -484,6 +778,18 @@ async def register_routes(
     async def disconnect_external_integration_route(integration_id: str):
         return await disconnect_external_integration(
             disconnect_external_integrations_uc, integration_id
+        )
+
+    @app.route("/api/v1/integrations/<integration_id>/oauth/complete", methods=["POST"])
+    async def complete_external_integration_connection_route(integration_id: str):
+        return await complete_external_integration_connection(
+            complete_external_integration_connection_uc, integration_id
+        )
+
+    @app.route("/api/v1/integrations/<integration_id>/device/poll", methods=["POST"])
+    async def poll_external_integration_connection_route(integration_id: str):
+        return await poll_external_integration_connection(
+            poll_external_integration_connection_uc, integration_id
         )
 
     @app.route("/api/v1/flows/periodic", methods=["POST"])
@@ -594,6 +900,18 @@ async def register_routes(
     async def networth_timeline_route():
         return await networth_timeline(get_networth_timeline_uc)
 
+    @app.route("/api/v1/mcp/config", methods=["GET"])
+    async def get_mcp_config_route():
+        return await get_mcp_config(get_mcp_config_uc, mcp_tool_catalog)
+
+    @app.route("/api/v1/mcp/config", methods=["PUT"])
+    async def update_mcp_config_route():
+        return await update_mcp_config(update_mcp_config_uc)
+
+    @app.route("/api/v1/mcp/config/token", methods=["POST"])
+    async def regenerate_mcp_token_route():
+        return await regenerate_mcp_token(regenerate_mcp_token_uc)
+
     @app.route("/api/v1/gains-timeline", methods=["GET"])
     async def gains_timeline_route():
         return await gains_timeline(get_gains_timeline_uc)
@@ -642,6 +960,10 @@ async def register_routes(
     async def get_template_fields_route():
         return await get_template_fields(get_template_fields_uc)
 
+    @app.route("/api/v1/templates/suggest", methods=["POST"])
+    async def suggest_template_fields_route():
+        return await suggest_template_fields(suggest_template_fields_uc)
+
     @app.route("/api/v1/calculations/savings", methods=["POST"])
     async def calculate_savings_route():
         return await calculate_savings(calculate_savings_uc)
@@ -689,3 +1011,9 @@ async def register_routes(
     @app.route("/oauth/callback", methods=["GET"])
     async def oauth_callback_route():
         return await oauth_callback()
+
+    @app.route("/auth/callback", methods=["GET"])
+    async def forward_integration_oauth_callback_route():
+        return await forward_integration_oauth_callback(
+            forward_integration_oauth_callback_uc
+        )
