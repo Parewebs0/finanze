@@ -16,7 +16,8 @@ def test_choice_question_offers_the_analysis_categories():
     assert "groceries" in question["criteria"]
     assert "uncategorized" in question["criteria"]
     assert "`payments.tx-1`" in question["instructions"]
-    assert "Inflow only" in question["criteria"]["salary"]
+    # Income is classified by the engine
+    assert "salary" not in question["criteria"]
     assert "Outflow only" in question["criteria"]["groceries"]
 
 

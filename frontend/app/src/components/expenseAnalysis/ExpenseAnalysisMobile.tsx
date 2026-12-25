@@ -20,6 +20,9 @@ import {
   TrendingUp,
   Wallet,
   X,
+  Inbox,
+  Lightbulb,
+  ShieldCheck,
 } from "lucide-react"
 import {
   Bar,
@@ -66,6 +69,9 @@ import {
 } from "./shared"
 import { AnalysisEntitySelector } from "./AnalysisEntitySelector"
 import { CategorizerCard } from "./CategorizerCard"
+import { CushionCard } from "./CushionCard"
+import { InsightsCard } from "./InsightsCard"
+import { ReviewCard } from "./ReviewCard"
 
 type Props = { state: ExpenseAnalysisState }
 
@@ -142,7 +148,7 @@ function MovementsList({ state, title }: Props & { title: string }) {
   const { selectionTxs, money, brush, openTransactions } = state
   const [limit, setLimit] = useState(MOVEMENTS_PAGE)
   const total = selectionTxs.reduce(
-    (sum, tx) => (tx.excluded ? sum : sum + tx.amount),
+    (sum, tx) => (tx.excluded ? sum : sum + tx.net_amount),
     0,
   )
   return (
@@ -344,11 +350,10 @@ export function ExpenseAnalysisMobile({ state }: Props) {
     kpis,
     ranking,
     daily,
-    rule,
     recurring,
     budgets,
     evolution,
-    current,
+    totalExpenses,
     money,
     loading,
     error,
@@ -518,12 +523,14 @@ export function ExpenseAnalysisMobile({ state }: Props) {
               icon={PiggyBank}
               iconClass="text-violet-500"
               label={t.expenseAnalysis.kpis.savingsRate}
-              value={money.formatPct(kpis.savingsRate.value, 1)}
+              value={
+                kpis.savingsRate.value === null
+                  ? "—"
+                  : money.formatPct(kpis.savingsRate.value, 1)
+              }
               sub={
                 <Sensitive className="text-muted-foreground">
-                  {money.format(
-                    kpis.savingsRate.savings + kpis.savingsRate.invested,
-                  )}
+                  {money.format(kpis.savingsRate.saved)}
                 </Sensitive>
               }
             />
@@ -535,6 +542,22 @@ export function ExpenseAnalysisMobile({ state }: Props) {
               delta={kpis.avgDailySpend.delta}
               invert
             />
+          </motion.div>
+
+          <motion.div variants={fadeListItem} className="space-y-4">
+            <MobileSection
+              title={t.expenseAnalysis.insights.title}
+              icon={Lightbulb}
+            >
+              <InsightsCard state={state} />
+            </MobileSection>
+            <MobileSection
+              title={t.expenseAnalysis.review.title}
+              icon={Inbox}
+              subtitle={t.expenseAnalysis.review.subtitle}
+            >
+              <ReviewCard state={state} />
+            </MobileSection>
           </motion.div>
 
           <motion.div variants={fadeListItem}>
@@ -738,7 +761,7 @@ export function ExpenseAnalysisMobile({ state }: Props) {
                           <span className="text-lg font-bold tabular-nums">
                             <Sensitive>
                               {money.format(
-                                selectedRanking?.value ?? current.expenses,
+                                selectedRanking?.value ?? totalExpenses,
                               )}
                             </Sensitive>
                           </span>
@@ -819,7 +842,7 @@ export function ExpenseAnalysisMobile({ state }: Props) {
                   icon={Scale}
                   subtitle={t.expenseAnalysis.rule.subtitle}
                 >
-                  <Rule503020Bars rule={rule} state={state} />
+                  <Rule503020Bars state={state} />
                 </MobileSection>
                 <MobileSection
                   title={t.expenseAnalysis.budgets.title}
@@ -846,15 +869,13 @@ export function ExpenseAnalysisMobile({ state }: Props) {
                   <MerchantsList state={state} limit={8} />
                 </MobileSection>
                 <MobileSection
-                  title={t.expenseAnalysis.rules.title}
-                  icon={Target}
-                  subtitle={t.expenseAnalysis.rules.subtitle}
+                  title={t.expenseAnalysis.cushion.title}
+                  icon={ShieldCheck}
+                  subtitle={t.expenseAnalysis.cushion.subtitle}
                 >
-                  <CategorizerCard state={state} />
-                  <div className="mt-6 border-t pt-6">
-                    <CategorizerCard state={state} />
-                  </div>
+                  <CushionCard state={state} />
                 </MobileSection>
+                <CategorizerCard state={state} />
               </TabsContent>
             </Tabs>
           </motion.div>

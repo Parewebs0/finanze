@@ -4538,7 +4538,7 @@
     "navLabel": "Análisis",
     "refresh": "Actualizar",
     "source": {
-      "placeholder": "Selecciona un banco"
+      "placeholder": "Todos los bancos"
     },
     "categorizer": {
       "title": "Categorizar con Jev",
@@ -4553,15 +4553,13 @@
       "connected": "Jev está conectado",
       "disconnect": "Desconectar",
       "using": "{provider} · {hint}",
-      "onlyUncategorized": "Solo movimientos sin categoría de este periodo",
-      "recategorize": "Recategorizar",
+      "recategorize": "Clasificar lo pendiente",
       "working": "Categorizando…",
       "done": "Actualizados {n} movimientos",
       "context": "Contexto",
       "contextTitle": "Contexto de tu casa",
       "contextHint": "Lo usan Jev y los asistentes conectados por MCP para clasificar tus gastos. Ajusta comercios, hábitos o reglas de tu casa.",
       "contextSave": "Guardar",
-      "contextReset": "Restaurar por defecto",
       "contextCancel": "Cancelar"
     },
     "presets": {
@@ -4582,11 +4580,12 @@
     "backToFullPeriod": "Volver al periodo completo",
     "kpis": {
       "income": "Ingresos",
-      "expenses": "Gastos",
+      "expenses": "Gasto real",
       "savingsRate": "Tasa de ahorro",
-      "savingsRateSub": "{saved} líquido + {invested} invertido",
+      "savingsRateSub": "{saved} ahorrado, {invested} invertido",
       "avgDailySpend": "Gasto medio diario",
-      "vsPrevious": "vs periodo anterior"
+      "vsPrevious": "vs periodo anterior",
+      "reimbursed": "{amount} ya devueltos"
     },
     "cashflow": {
       "title": "Cashflow diario",
@@ -4610,8 +4609,9 @@
       "subtitle": "necesidades / deseos / ahorro",
       "needs": "Necesidades",
       "wants": "Deseos",
-      "savings": "Ahorro (inversión)",
-      "target": "objetivo {pct}%"
+      "savings": "Ahorro e inversión",
+      "target": "objetivo {pct}%",
+      "liquid": "Queda en cuenta"
     },
     "recurring": {
       "title": "Gastos fijos y suscripciones",
@@ -4619,7 +4619,8 @@
       "perMonth": "/mes estimado",
       "description": "Lo que se va cada mes en fijos y suscripciones (últimos {months} meses).",
       "empty": "Sin gastos recurrentes detectados en los últimos {months} meses.",
-      "months": "{n}m"
+      "months": "{n}m",
+      "next": "próximo {day}"
     },
     "budgets": {
       "title": "Presupuestos",
@@ -4652,7 +4653,8 @@
       "splitRemoveAll": "Eliminar división",
       "splitNote": "Nota (opcional)",
       "splitCategoryLabel": "Categoría",
-      "splitAmountLabel": "Importe"
+      "splitAmountLabel": "Importe",
+      "total": "Total presupuesto / gastado"
     },
     "heatmap": {
       "title": "Mapa de calor del gasto diario",
@@ -4679,23 +4681,12 @@
       "exclude": "No contar este pago",
       "include": "Volver a contar este pago",
       "excluded": "Excluido del análisis",
-      "createRule": "Crear también una regla para movimientos similares",
-      "showAll": "Ver todos ({n})"
-    },
-    "rules": {
-      "title": "Reglas de categorización",
-      "subtitle": "se aplican antes que las reglas integradas",
-      "description": "Expresión regular (sin distinguir mayúsculas) que se compara con el concepto del movimiento. Opcionalmente, limítala a un importe exacto con signo (p. ej. -50).",
-      "pattern": "Patrón",
-      "patternPlaceholder": "p. ej. mercadona|lidl",
-      "category": "Categoría",
-      "exactAmount": "Importe exacto (opcional)",
-      "add": "Añadir regla",
-      "empty": "Aún no hay reglas propias. Las reglas integradas para comercios españoles habituales se aplican siempre.",
-      "invalidPattern": "Expresión regular no válida",
-      "uncategorized": "{n} movimientos sin categorizar en este periodo",
-      "remove": "Quitar regla",
-      "amountBadge": "= {amount}"
+      "showAll": "Ver todos ({n})",
+      "business": "actividad",
+      "paidOf": "de {amount}",
+      "remember": "Recordar para {name}",
+      "markBusiness": "Marcar como actividad",
+      "markPersonal": "Marcar como personal"
     },
     "tabs": {
       "overview": "Resumen",
@@ -4713,11 +4704,6 @@
     "noExpenses": "Sin gastos en el periodo.",
     "noData": "Sin movimientos en el rango.",
     "loadError": "No se pudieron cargar las transacciones",
-    "groups": {
-      "income": "Ingresos",
-      "expense": "Gastos",
-      "transfer": "Transferencias y ahorro"
-    },
     "categories": {
       "salary": "Nómina",
       "otherIncome": "Otros ingresos",
@@ -4737,14 +4723,68 @@
       "travel": "Viajes",
       "fees": "Comisiones",
       "uncategorized": "Sin categorizar",
-      "ownTransfer": "Transferencia propia",
+      "ownTransfer": "Traspaso propio",
       "savingsInvestment": "Ahorro e inversión",
       "cashWithdrawal": "Efectivo",
       "beauty": "Belleza",
       "softwareAi": "Software e IA",
       "education": "Formación",
       "pets": "Mascotas",
-      "insurance": "Seguros"
+      "insurance": "Seguros",
+      "invoices": "Facturas",
+      "refunds": "Devoluciones",
+      "taxes": "Impuestos",
+      "debt": "Deudas y préstamos",
+      "giftsDonations": "Regalos y donaciones",
+      "reimbursement": "Reembolso",
+      "cancelled": "Anulado"
+    },
+    "insights": {
+      "title": "Lo importante ahora",
+      "empty": "Nada que destacar. Todo en orden.",
+      "forecast": "Previsión de gasto a fin de mes",
+      "forecastDetail": "{spent} gastado + {pending} de cargos fijos + {variable} del día a día",
+      "forecastSaved": "Ahorro previsto: {amount}",
+      "kinds": {
+        "budgetExceeded": "{category}: te has pasado del presupuesto, {amount} de {reference}.",
+        "budgetPace": "{category}: a este ritmo superarás el presupuesto. Llevas {amount} de {reference}.",
+        "priceRise": "{subject} ha subido: {amount}, antes {reference}.",
+        "newRecurring": "Nuevo cargo mensual: {subject}, {amount}.",
+        "duplicate": "¿Cobro duplicado? {subject}, dos veces {amount} ({day}).",
+        "unusual": "Gasto poco habitual: {subject}, {amount} ({day}).",
+        "categorySpike": "{category}: {amount} este mes, tu media es {reference}.",
+        "overspending": "Gastas de media {amount} al mes e ingresas {reference}.",
+        "uncategorized": "{amount} sin categorizar, el {reference} % del gasto de 90 días.",
+        "pendingMatches": "{reference} posibles reembolsos por confirmar ({amount}).",
+        "invoiceTaxes": "Has cobrado {amount} en facturas en 90 días. Puede incluir IVA e impuestos que no son tuyos.",
+        "consentExpiring": "El permiso de {subject} caduca el {day}. Vuelve a enlazarlo."
+      }
+    },
+    "review": {
+      "title": "Por revisar",
+      "subtitle": "lo que el motor no tiene claro",
+      "empty": "No hay nada pendiente.",
+      "matches": "¿Te están devolviendo esto?",
+      "accept": "Sí, es su parte",
+      "reject": "No tiene relación",
+      "categorize": "¿Qué es esto?",
+      "categorizeHint": "Se recuerda para todos los movimientos del mismo comercio.",
+      "choose": "Elegir…",
+      "showLess": "Ver menos"
+    },
+    "cushion": {
+      "title": "Colchón",
+      "subtitle": "efectivo en todas tus cuentas",
+      "runway": "Cubre {months} meses de gasto",
+      "target": "Colchón deseado",
+      "months": "{n} meses",
+      "above": "{amount} por encima de tu colchón de {target}. Descuenta impuestos y gastos previstos.",
+      "below": "Te faltan {amount} para tu colchón de {target}.",
+      "atLeast": "al menos {amount}",
+      "minimumHint": "El banco no comparte este saldo. Es el mínimo según los traspasos: indica el real para seguirlo.",
+      "setBalance": "Indicar el saldo de {name}",
+      "realBalance": "Saldo real de hoy",
+      "save": "Guardar"
     }
   },
   "funds": {

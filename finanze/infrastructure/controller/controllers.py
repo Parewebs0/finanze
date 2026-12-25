@@ -131,6 +131,7 @@ from domain.use_cases.update_transaction_labels import UpdateTransactionLabels
 from domain.use_cases.validate_ai_model import ValidateAIModel
 from domain.use_cases.get_ai_server_info import GetAIServerInfo
 from application.use_cases.categorizer import CategorizerService
+from domain.use_cases.spending import Spending
 from domain.use_cases.get_cashflow_summary import GetCashflowSummary
 from domain.use_cases.get_recurring_movements import GetRecurringMovements
 from domain.use_cases.ignore_recurring_movement import IgnoreRecurringMovement
@@ -141,6 +142,17 @@ from infrastructure.controller.routes.categorizer import (
     connect_categorizer,
     disconnect_categorizer,
     get_categorizer,
+)
+from infrastructure.controller.routes.spending import (
+    financial_overview,
+    spending_analysis,
+    spending_business,
+    spending_config,
+    spending_insights,
+    spending_movements,
+    spending_review,
+    spending_trends,
+    update_spending,
 )
 from infrastructure.controller.routes.cashflow_summary import cashflow_summary
 from infrastructure.controller.routes.recurring_movements import recurring_movements
@@ -441,6 +453,7 @@ async def register_routes(
     ignore_recurring_movement_uc: IgnoreRecurringMovement,
     restore_recurring_movement_uc: RestoreRecurringMovement,
     categorizer_service: CategorizerService,
+    spending_service: Spending,
     get_mcp_config_uc: GetMcpConfig,
     update_mcp_config_uc: UpdateMcpConfig,
     regenerate_mcp_token_uc: RegenerateMcpToken,
@@ -654,6 +667,42 @@ async def register_routes(
     @app.route("/api/v1/analysis/categorize", methods=["POST"])
     async def categorize_payments_route():
         return await categorize_payments(categorizer_service)
+
+    @app.route("/api/v1/spending/analysis", methods=["GET"])
+    async def spending_analysis_route():
+        return await spending_analysis(spending_service)
+
+    @app.route("/api/v1/spending/movements", methods=["GET"])
+    async def spending_movements_route():
+        return await spending_movements(spending_service)
+
+    @app.route("/api/v1/spending/trends", methods=["GET"])
+    async def spending_trends_route():
+        return await spending_trends(spending_service)
+
+    @app.route("/api/v1/spending/insights", methods=["GET"])
+    async def spending_insights_route():
+        return await spending_insights(spending_service)
+
+    @app.route("/api/v1/spending/review", methods=["GET"])
+    async def spending_review_route():
+        return await spending_review(spending_service)
+
+    @app.route("/api/v1/spending/business", methods=["GET"])
+    async def spending_business_route():
+        return await spending_business(spending_service)
+
+    @app.route("/api/v1/spending/overview", methods=["GET"])
+    async def financial_overview_route():
+        return await financial_overview(spending_service)
+
+    @app.route("/api/v1/spending/config", methods=["GET"])
+    async def spending_config_route():
+        return await spending_config(spending_service)
+
+    @app.route("/api/v1/spending/changes", methods=["POST"])
+    async def update_spending_route():
+        return await update_spending(spending_service)
 
     @app.route("/api/v1/cashflow", methods=["GET"])
     async def cashflow_summary_route():

@@ -2,7 +2,7 @@ import json
 import logging
 from copy import deepcopy
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any, Optional
 from warnings import deprecated
@@ -40,6 +40,8 @@ _log = logging.getLogger(__name__)
 def _json_safe(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
+    if isinstance(value, date):
+        return value.isoformat()
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, list):

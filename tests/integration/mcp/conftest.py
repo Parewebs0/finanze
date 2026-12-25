@@ -13,7 +13,9 @@ from quart import jsonify
 from application.ports.cloud_register import CloudRegister
 from application.ports.entity_port import EntityPort
 from application.ports.exchange_rate_storage import ExchangeRateStorage
+from application.ports.external_entity_port import ExternalEntityPort
 from application.ports.file_storage_port import FileStoragePort
+from application.ports.last_fetches_port import LastFetchesPort
 from application.ports.position_port import PositionPort
 from application.ports.sheets_initiator import SheetsInitiator
 from application.use_cases.authorize_mcp_access import AuthorizeMcpAccessImpl
@@ -23,9 +25,6 @@ from application.use_cases.create_real_estate import CreateRealEstateImpl
 from application.use_cases.delete_label import DeleteLabelImpl
 from application.use_cases.delete_periodic_flow import DeletePeriodicFlowImpl
 from application.use_cases.delete_real_estate import DeleteRealEstateImpl
-from application.use_cases.expense_movements_loader import ExpenseMovementsLoader
-from application.use_cases.get_expense_analysis import GetExpenseAnalysisImpl
-from application.use_cases.get_expense_movements import GetExpenseMovementsImpl
 from application.use_cases.get_labels import GetLabelsImpl
 from application.use_cases.get_mcp_config import GetMcpConfigImpl
 from application.use_cases.get_networth_summary import GetNetworthSummaryImpl
@@ -35,7 +34,7 @@ from application.use_cases.list_real_estate import ListRealEstateImpl
 from application.use_cases.regenerate_mcp_token import RegenerateMcpTokenImpl
 from application.use_cases.register_user import RegisterUserImpl
 from application.use_cases.save_periodic_flow import SavePeriodicFlowImpl
-from application.use_cases.update_expense_analysis import UpdateExpenseAnalysisImpl
+from application.use_cases.spending import SpendingService
 from application.use_cases.update_label import UpdateLabelImpl
 from application.use_cases.update_mcp_config import UpdateMcpConfigImpl
 from application.use_cases.update_periodic_flow import UpdatePeriodicFlowImpl
@@ -154,17 +153,24 @@ async def mcp_env(tmp_path):
     entity_port.get_disabled_entities.return_value = []
     exchange_rate_storage = AsyncMock(spec=ExchangeRateStorage)
     exchange_rate_storage.get.return_value = {}
-    transaction_repo = TransactionSQLRepository(client=db_client)
-    expense_loader = ExpenseMovementsLoader(
-        transaction_repo, entity_port, exchange_rate_storage, config_loader
+    external_entity_port = AsyncMock(spec=ExternalEntityPort)
+    external_entity_port.get_all.return_value = []
+    position_port.get_last_by_entity_broken_down.return_value = {}
+    get_networth_summary = GetNetworthSummaryImpl(
+        position_port, entity_port, real_estate_repo, exchange_rate_storage
     )
 
     real = {
         "get_settings": GetSettingsImpl(config_loader),
-        "get_expense_analysis": GetExpenseAnalysisImpl(expense_loader),
-        "get_expense_movements": GetExpenseMovementsImpl(expense_loader),
-        "update_expense_analysis": UpdateExpenseAnalysisImpl(
-            config_loader, transaction_repo
+        "spending": SpendingService(
+            TransactionSQLRepository(client=db_client),
+            entity_port,
+            label_repo,
+            exchange_rate_storage,
+            config_loader,
+            external_entity_port,
+            AsyncMock(spec=LastFetchesPort),
+            get_networth_summary,
         ),
         "get_labels": GetLabelsImpl(label_repo),
         "create_label": CreateLabelImpl(label_repo),
@@ -187,9 +193,7 @@ async def mcp_env(tmp_path):
             real_estate_repo, periodic_flow_repo, transaction_handler, file_storage
         ),
         "calculate_loan": CalculateLoanImpl(LoanCalculator()),
-        "get_networth_summary": GetNetworthSummaryImpl(
-            position_port, entity_port, real_estate_repo, exchange_rate_storage
-        ),
+        "get_networth_summary": get_networth_summary,
     }
     ucs = McpUseCases(
         **{f.name: real.get(f.name) or AsyncMock() for f in fields(McpUseCases)}

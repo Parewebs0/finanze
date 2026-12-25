@@ -1,4 +1,5 @@
 from dataclasses import field
+from datetime import date
 from enum import Enum
 from typing import Literal, Optional
 
@@ -285,13 +286,6 @@ class LabelingConfig:
 
 
 @dataclass
-class ExpenseCategoryRule:
-    pattern: str
-    category: str
-    amount: Optional[float] = None
-
-
-@dataclass
 class ExpenseBudget:
     category: str
     amount: float
@@ -318,8 +312,31 @@ class ExpenseTxSplit:
 
 
 @dataclass
+class ExpenseMerchantRule:
+    merchant: str
+    category: str
+
+
+@dataclass
+class ExpenseMatch:
+    """Decision of the user about money received for an expense. Without an
+    expense, the money is not a reimbursement."""
+
+    inflowId: str
+    expenseId: Optional[str] = None
+
+
+@dataclass
+class ExpenseSavingsPocket:
+    """Balance of a savings space the bank does not share, on a given day."""
+
+    name: str
+    balance: float
+    date: date
+
+
+@dataclass
 class ExpenseAnalysisConfig:
-    rules: list[ExpenseCategoryRule] = field(default_factory=list)
     budgets: list[ExpenseBudget] = field(default_factory=list)
     overrides: list[ExpenseCategoryOverride] = field(default_factory=list)
     # Movement ids left out of every analysis total and chart
@@ -330,6 +347,17 @@ class ExpenseAnalysisConfig:
     planIncomes: list[ExpenseBudget] = field(default_factory=list)
     # Household notes shared by the categorizer and the MCP tools
     context: Optional[str] = None
+    # Goals and rules of the portfolio, for assistants
+    investmentNotes: Optional[str] = None
+    # Categories learned per merchant or person
+    merchantRules: list[ExpenseMerchantRule] = field(default_factory=list)
+    matches: list[ExpenseMatch] = field(default_factory=list)
+    # Merchants, and single movements, that belong to the user's own business
+    businessMerchants: list[str] = field(default_factory=list)
+    businessMovements: dict[str, bool] = field(default_factory=dict)
+    savingsPockets: list[ExpenseSavingsPocket] = field(default_factory=list)
+    # Months of spending kept as cash before considering money investable
+    emergencyMonths: float = 3
 
 
 class SettingsSection(str, Enum):

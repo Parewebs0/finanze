@@ -1,20 +1,17 @@
-import { TxType } from "./transactions"
-
 /**
- * Expense analysis (ported from Ledger's "Análisis" section).
- *
- * Categories are Finanze-side concepts: Finanze transactions don't carry a
- * category, so they're assigned client-side by the categorization engine
- * (seeded rules + user rules + per-transaction overrides stored in settings).
+ * Spending analysis, as computed by the backend (finanze/domain/spending).
+ * Nothing here is recalculated in the app, so MCP clients see the same figures.
  */
 
-export type CategoryGroup = "income" | "expense" | "transfer"
+export type CategoryGroup = "income" | "expense" | "investment" | "neutral"
 
 export type ExpenseCategoryId =
   | "salary"
-  | "otherIncome"
-  | "bizumReceived"
+  | "invoices"
   | "interest"
+  | "bizumReceived"
+  | "refunds"
+  | "otherIncome"
   | "housing"
   | "utilities"
   | "groceries"
@@ -32,37 +29,22 @@ export type ExpenseCategoryId =
   | "education"
   | "pets"
   | "insurance"
+  | "taxes"
+  | "debt"
+  | "giftsDonations"
   | "fees"
   | "cashWithdrawal"
   | "uncategorized"
-  | "ownTransfer"
   | "savingsInvestment"
+  | "ownTransfer"
+  | "reimbursement"
+  | "cancelled"
 
 export interface ExpenseCategory {
   id: ExpenseCategoryId
   group: CategoryGroup
   color: string
   need?: boolean
-}
-
-export interface AnalysisTx {
-  id: string
-  ref: string
-  date: string
-  analysisDate?: string
-  amount: number
-  originalAmount: number
-  currency: string
-  concept: string
-  entityId: string
-  entityName: string
-  txType: TxType
-  category: ExpenseCategoryId
-  group: CategoryGroup
-  excluded?: boolean
-  parentId?: string
-  /** Amount of the whole movement, on the parts of a split one. */
-  parentAmount?: number
 }
 
 export interface DateRange {
@@ -77,27 +59,196 @@ export interface PresetRange extends DateRange {
   preset: RangePreset
 }
 
-export interface CategoryAggregate {
+export interface MovementMatch {
+  inflow_id: string
+  expense_id: string
+  kind: "reimbursement" | "refund" | "reversal"
+  amount: number
+  score: number
+  reason: string
+  confirmed: boolean
+}
+
+export interface SpendingMovement {
+  id: string
+  date: string
+  period_date: string
+  amount: number
+  net_amount: number
+  currency: string
+  concept: string
+  kind: string
   category: ExpenseCategoryId
   group: CategoryGroup
-  color: string
+  source: "user" | "match" | "merchant" | "rule" | "label" | "type" | "none"
+  confidence: number
+  entity_name?: string | null
+  party?: string | null
+  merchant?: string | null
+  person?: string | null
+  note?: string | null
+  matches: MovementMatch[]
+  excluded: boolean
+  business: boolean
+  parent_id?: string | null
+}
+
+export interface SpendingTotals {
+  income: number
+  consumption: number
+  invested: number
+  saved: number
+  savings_rate_pct: number | null
+  avg_daily_consumption: number
+  reimbursed: number
+}
+
+export interface CategoryTotal {
+  category: ExpenseCategoryId
+  total: number
+  count: number
+  pct: number
+  previous_total: number
+  change_pct: number | null
+}
+
+export interface RuleBucket {
+  value: number
+  pct_of_income: number
+  target_pct: number
+}
+
+export interface BudgetStatus {
+  category: ExpenseCategoryId
+  monthly_budget: number
+  budget: number
+  spent: number
+  remaining: number
+  pct_used: number
+}
+
+export interface RecurringCharge {
+  name: string
+  key: string
+  category: ExpenseCategoryId
+  avg_amount: number
+  last_amount: number
+  months_seen: number
+  last_date: string
+  next_date: string
+}
+
+export interface MerchantTotal {
+  name: string
+  category: ExpenseCategoryId
   total: number
   count: number
 }
 
-export interface RangeAggregates {
+export interface MonthPoint {
+  month: string
   income: number
-  expenses: number
-  savings: number
-  savingsInvestment: number
-  avgDailySpend: number
-  byCategory: CategoryAggregate[]
+  consumption: number
+  invested: number
+  saved: number
 }
 
-export interface DailyPoint {
-  date: string
-  income: number
-  expenses: number
+export interface SpendingAnalysis {
+  currency: string
+  totals: SpendingTotals
+  previous: SpendingTotals
+  by_category: CategoryTotal[]
+  income_by_category: CategoryTotal[]
+  rule_50_30_20: Record<"needs" | "wants" | "savings", RuleBucket>
+  budgets: BudgetStatus[]
+  recurring: RecurringCharge[]
+  recurring_monthly_total: number
+  top_merchants: MerchantTotal[]
+  evolution: MonthPoint[]
+  data_quality: {
+    first_movement: string | null
+    last_movement: string | null
+    uncategorized_count: number
+    uncategorized_pct: number
+    pending_suggestions: number
+    excluded_count: number
+  }
+  daily: { date: string; income: number; expenses: number }[]
+  year_heatmap: Record<string, number>
+}
+
+export type InsightKind =
+  | "budgetExceeded"
+  | "budgetPace"
+  | "priceRise"
+  | "newRecurring"
+  | "duplicate"
+  | "unusual"
+  | "categorySpike"
+  | "overspending"
+  | "uncategorized"
+  | "pendingMatches"
+  | "invoiceTaxes"
+  | "consentExpiring"
+
+export interface SpendingInsight {
+  kind: InsightKind
+  severity: "high" | "medium" | "info"
+  subject?: string | null
+  category?: ExpenseCategoryId | null
+  amount?: number | null
+  reference?: number | null
+  day?: string | null
+  movement_ids: string[]
+}
+
+export interface MonthForecast {
+  month: string
+  spent: number
+  pending_recurring: number
+  expected_variable: number
+  expected_consumption: number
+  expected_income: number
+  expected_saved: number
+  based_on_months: number
+}
+
+export interface PocketBalance {
+  name: string
+  balance: number
+  is_minimum: boolean
+  as_of: string
+}
+
+export interface FinancialOverview {
+  currency: string
+  net_worth: number
+  cash: number
+  savings_pockets: PocketBalance[]
+  average_month: MonthPoint | null
+  forecast: MonthForecast | null
+  runway_months: number | null
+  emergency_fund_target: number | null
+  investable_cash: number | null
+  alerts: SpendingInsight[]
+}
+
+export interface SpendingReview {
+  merchants: {
+    name: string
+    key: string
+    count: number
+    total: number
+    last_date: string
+    movement_ids: string[]
+  }[]
+  suggestions: {
+    match: MovementMatch
+    inflow: SpendingMovement
+    expense: SpendingMovement
+  }[]
+  unmatched_received: SpendingMovement[]
+  unclear: SpendingMovement[]
 }
 
 export interface HeatmapPoint {
@@ -105,101 +256,40 @@ export interface HeatmapPoint {
   spent: number
 }
 
-export interface RecurringExpense {
-  concept: string
-  category: ExpenseCategoryId
-  avgAmount: number
-  monthsSeen: number
-  times: number
-}
-
-export interface RecurringResult {
-  items: RecurringExpense[]
-  monthlyTotal: number
-}
-
-export interface RuleBucket {
-  value: number
-  pct: number
-  target: number
-}
-
-export interface Rule503020Result {
-  income: number
-  needs: RuleBucket
-  wants: RuleBucket
-  savings: RuleBucket
-}
-
-export interface BudgetStatus {
-  category: ExpenseCategoryId
-  color: string
-  monthlyBudget: number
-  budget: number
-  spent: number
-  pct: number
-  remaining: number
-}
-
-export interface MonthlyEvolutionPoint {
-  month: string
-  income: number
-  expenses: number
-}
-
-export interface MerchantTotal {
-  concept: string
-  total: number
-  count: number
-}
-
-export interface CategoryRanking {
-  category: ExpenseCategoryId
-  color: string
-  value: number
-  count: number
-  pct: number
-  delta: number | null
-}
-
-export interface ExpenseCategoryRule {
-  pattern: string
-  category: ExpenseCategoryId
-  amount?: number | null
-}
-
 export interface ExpenseBudget {
   category: ExpenseCategoryId
   amount: number
 }
 
-export interface ExpenseCategoryOverride {
-  txId: string
-  category: ExpenseCategoryId
-}
-
 export interface ExpenseSplitPart {
-  id: string
+  id?: string
   category: ExpenseCategoryId
   amount: number
-  note?: string
-}
-
-export interface ExpenseTxSplit {
-  parentId: string
-  parts: ExpenseSplitPart[]
+  note?: string | null
 }
 
 export interface ExpenseAnalysisConfig {
-  rules: ExpenseCategoryRule[]
   budgets: ExpenseBudget[]
-  overrides: ExpenseCategoryOverride[]
-  excluded: string[]
-  splits?: ExpenseTxSplit[]
-  /** Projected budgets for the NEXT month (planning view). */
-  planBudgets?: ExpenseBudget[]
-  /** Projected incomes for the NEXT month (planning view). */
-  planIncomes?: ExpenseBudget[]
-  /** Household notes for the categorizer and MCP assistants. */
+  planBudgets: ExpenseBudget[]
+  planIncomes: ExpenseBudget[]
+  splits: { parentId: string; parts: ExpenseSplitPart[] }[]
   context?: string | null
+  emergencyMonths: number
+}
+
+/** Partial change, see SpendingChange in the backend. */
+export interface SpendingChange {
+  categories?: {
+    movement_id: string
+    category: ExpenseCategoryId
+    remember?: boolean
+  }[]
+  matches?: { inflow_id: string; expense_id?: string; forget?: boolean }[]
+  splits?: { movement_id: string; parts: ExpenseSplitPart[] }[]
+  exclusions?: { movement_id: string; excluded: boolean }[]
+  business?: { movement_id: string; business: boolean; remember?: boolean }[]
+  budgets?: { category: ExpenseCategoryId; amount?: number; plan?: boolean }[]
+  pockets?: { name: string; balance?: number }[]
+  context?: string
+  emergency_months?: number
 }

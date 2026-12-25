@@ -3,7 +3,12 @@ from uuid import UUID
 
 from domain.entity import Feature
 from domain.entity_login import LoginConfirmationType, LoginOptions, TwoFactor
-from domain.fetch_result import FetchOptions, FetchRequest, FetchResultCode
+from domain.fetch_result import (
+    FetchOptions,
+    FetchRequest,
+    FetchResult,
+    FetchResultCode,
+)
 from pydantic import Field
 
 from infrastructure.mcp.registry import ToolRegistry
@@ -47,6 +52,22 @@ def _next_step(
     return _NEXT_STEPS.get(code)
 
 
+def fetch_response(result: FetchResult) -> dict:
+    details = result.details or {}
+    response = {"code": result.code}
+    response.update(
+        {
+            safe_key: details[key]
+            for key, safe_key in _SAFE_DETAILS.items()
+            if details.get(key) is not None
+        }
+    )
+    next_step = _next_step(result.code, result.confirmation_type, details)
+    if next_step:
+        response["next_step"] = next_step
+    return response
+
+
 def register(registry: ToolRegistry, ucs: McpUseCases):
     @registry.write(
         "Fetch entity data", category="connections", idempotent=False, open_world=True
@@ -84,16 +105,4 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
                 login_options=LoginOptions(),
             )
         )
-        details = result.details or {}
-        response = {"code": result.code}
-        response.update(
-            {
-                safe_key: details[key]
-                for key, safe_key in _SAFE_DETAILS.items()
-                if details.get(key) is not None
-            }
-        )
-        next_step = _next_step(result.code, result.confirmation_type, details)
-        if next_step:
-            response["next_step"] = next_step
-        return response
+        return fetch_response(result)

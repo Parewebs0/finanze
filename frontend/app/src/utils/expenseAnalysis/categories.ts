@@ -4,17 +4,14 @@ import type {
   ExpenseCategoryId,
 } from "@/types/expenseAnalysis"
 
-/**
- * Category catalogue ported from Ledger's seed (db/index.ts), with stable ids
- * instead of Spanish names so they can be translated. Two Finanze-specific
- * categories were added for transaction types Ledger never saw: `interest`
- * (TxType.INTEREST) and `fees` (TxType.FEE).
- */
+/** Presentation of the categories defined in finanze/domain/spending. */
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "salary", group: "income", color: "#22c55e" },
-  { id: "otherIncome", group: "income", color: "#16a34a" },
-  { id: "bizumReceived", group: "income", color: "#22d3ee" },
+  { id: "invoices", group: "income", color: "#65a30d" },
   { id: "interest", group: "income", color: "#34d399" },
+  { id: "bizumReceived", group: "income", color: "#22d3ee" },
+  { id: "refunds", group: "income", color: "#2dd4bf" },
+  { id: "otherIncome", group: "income", color: "#16a34a" },
   { id: "housing", group: "expense", color: "#6366f1", need: true },
   { id: "utilities", group: "expense", color: "#0ea5e9", need: true },
   { id: "groceries", group: "expense", color: "#84cc16", need: true },
@@ -31,12 +28,17 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "softwareAi", group: "expense", color: "#818cf8" },
   { id: "education", group: "expense", color: "#fbbf24" },
   { id: "pets", group: "expense", color: "#fb923c" },
-  { id: "insurance", group: "expense", color: "#0ea5e9", need: true },
+  { id: "insurance", group: "expense", color: "#7dd3fc", need: true },
+  { id: "taxes", group: "expense", color: "#a8a29e", need: true },
+  { id: "debt", group: "expense", color: "#b91c1c", need: true },
+  { id: "giftsDonations", group: "expense", color: "#e879f9" },
   { id: "fees", group: "expense", color: "#94a3b8" },
   { id: "cashWithdrawal", group: "expense", color: "#a3a3a3" },
   { id: "uncategorized", group: "expense", color: "#9ca3af" },
-  { id: "ownTransfer", group: "expense", color: "#64748b" },
-  { id: "savingsInvestment", group: "expense", color: "#8b5cf6" },
+  { id: "savingsInvestment", group: "investment", color: "#8b5cf6" },
+  { id: "ownTransfer", group: "neutral", color: "#64748b" },
+  { id: "reimbursement", group: "neutral", color: "#5eead4" },
+  { id: "cancelled", group: "neutral", color: "#71717a" },
 ]
 
 const BY_ID = new Map(EXPENSE_CATEGORIES.map(c => [c.id, c]))
@@ -53,37 +55,13 @@ export function categoriesByGroup(group: CategoryGroup): ExpenseCategory[] {
   return EXPENSE_CATEGORIES.filter(c => c.group === group)
 }
 
-/** 50/30/20 "needs" set (Ledger: Vivienda, Suministros, Supermercado, Transporte, Salud). */
-export const NEEDS_CATEGORIES = new Set<ExpenseCategoryId>(
-  EXPENSE_CATEGORIES.filter(c => c.need).map(c => c.id),
-)
-
-/** Fallback labels when i18n still doesn't have the key. */
-export const CATEGORY_LABELS: Record<ExpenseCategoryId, string> = {
-  salary: "Nómina",
-  otherIncome: "Otros ingresos",
-  bizumReceived: "Bizum recibido",
-  interest: "Intereses",
-  housing: "Vivienda",
-  utilities: "Suministros",
-  groceries: "Supermercado",
-  restaurants: "Restaurantes",
-  transport: "Transporte",
-  subscriptions: "Suscripciones",
-  leisure: "Ocio",
-  health: "Salud",
-  shopping: "Compras",
-  familyFriends: "Familia y amigos",
-  sports: "Deporte",
-  travel: "Viajes",
-  beauty: "Belleza",
-  softwareAi: "Software e IA",
-  education: "Formación",
-  pets: "Mascotas",
-  insurance: "Seguros",
-  fees: "Comisiones",
-  cashWithdrawal: "Efectivo",
-  uncategorized: "Sin categoría",
-  ownTransfer: "Traspaso propio",
-  savingsInvestment: "Ahorro e inversión",
+/** Categories the user can choose for money going out or coming in. */
+export function assignableCategories(amount: number): ExpenseCategory[] {
+  return EXPENSE_CATEGORIES.filter(c =>
+    amount > 0
+      ? c.group === "income" || c.id === "ownTransfer"
+      : c.group === "expense" ||
+        c.group === "investment" ||
+        c.id === "ownTransfer",
+  )
 }

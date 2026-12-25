@@ -21,6 +21,7 @@ from domain.use_cases.disconnect_external_integration import (
     DisconnectExternalIntegration,
 )
 from domain.use_cases.fetch_crypto_data import FetchCryptoData
+from domain.use_cases.fetch_external_financial_data import FetchExternalFinancialData
 from domain.use_cases.fetch_financial_data import FetchFinancialData
 from domain.use_cases.forecast import Forecast
 from domain.use_cases.get_available_entities import GetAvailableEntities
@@ -30,8 +31,6 @@ from domain.use_cases.get_crypto_asset_details import GetCryptoAssetDetails
 from domain.use_cases.get_crypto_wallet_addresses import GetCryptoWalletAddresses
 from domain.use_cases.get_euribor_rates import GetEuriborRates
 from domain.use_cases.get_exchange_rates import GetExchangeRates
-from domain.use_cases.get_expense_analysis import GetExpenseAnalysis
-from domain.use_cases.get_expense_movements import GetExpenseMovements
 from domain.use_cases.get_external_integrations import GetExternalIntegrations
 from domain.use_cases.get_gains_timeline import GetGainsTimeline
 from domain.use_cases.get_historic import GetHistoric
@@ -62,10 +61,10 @@ from domain.use_cases.save_periodic_flow import SavePeriodicFlow
 from domain.use_cases.search_crypto_assets import SearchCryptoAssets
 from domain.use_cases.settle_manual_investment import SettleManualInvestment
 from domain.use_cases.settle_pending_flow import SettlePendingFlow
+from domain.use_cases.spending import Spending
 from domain.use_cases.unsettle_manual_investment import UnsettleManualInvestment
 from domain.use_cases.update_contributions import UpdateContributions
 from domain.use_cases.update_crypto_wallet import UpdateCryptoWalletConnection
-from domain.use_cases.update_expense_analysis import UpdateExpenseAnalysis
 from domain.use_cases.update_label import UpdateLabel
 from domain.use_cases.update_labeling_rule import UpdateLabelingRule
 from domain.use_cases.update_manual_transaction import UpdateManualTransaction
@@ -121,9 +120,7 @@ class McpUseCases:
     get_recurring_movements: GetRecurringMovements
     ignore_recurring_movement: IgnoreRecurringMovement
     restore_recurring_movement: RestoreRecurringMovement
-    get_expense_analysis: GetExpenseAnalysis
-    get_expense_movements: GetExpenseMovements
-    update_expense_analysis: UpdateExpenseAnalysis
+    spending: Spending
     get_exchange_rates: GetExchangeRates
     get_euribor_rates: GetEuriborRates
     get_instruments: GetInstruments
@@ -148,3 +145,4 @@ class McpUseCases:
     calculate_loan: CalculateLoan
     forecast: Forecast
     fetch_financial_data: FetchFinancialData
+    fetch_external_financial_data: FetchExternalFinancialData

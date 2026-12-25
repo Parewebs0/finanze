@@ -9,7 +9,6 @@ import { useModalBackHandler } from "@/hooks/useModalBackHandler"
 import type { ExpenseAnalysisState } from "@/hooks/useExpenseAnalysis"
 import type { CategorizerProvider } from "@/services/api"
 import { cn } from "@/lib/utils"
-import { DEFAULT_JEV_CONTEXT } from "@/utils/expenseAnalysis/jevContext"
 import { fill, PAGE_CARD_CLASS } from "./shared"
 
 function ContextModal({
@@ -17,24 +16,20 @@ function ContextModal({
   title,
   hint,
   saveLabel,
-  resetLabel,
   cancelLabel,
   value,
   onChange,
   onSave,
-  onReset,
   onClose,
 }: {
   open: boolean
   title: string
   hint: string
   saveLabel: string
-  resetLabel: string
   cancelLabel: string
   value: string
   onChange: (value: string) => void
   onSave: () => void
-  onReset: () => void
   onClose: () => void
 }) {
   useModalBackHandler(open, onClose)
@@ -54,9 +49,6 @@ function ContextModal({
           />
         </CardContent>
         <div className="flex flex-wrap justify-end gap-2 px-6 pb-6">
-          <Button type="button" variant="ghost" onClick={onReset}>
-            {resetLabel}
-          </Button>
           <Button type="button" variant="outline" onClick={onClose}>
             {cancelLabel}
           </Button>
@@ -72,13 +64,12 @@ function ContextModal({
 export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
   const { t } = useI18n()
   const copy = t.expenseAnalysis.categorizer
-  const savedContext = state.config.context?.trim() || DEFAULT_JEV_CONTEXT
+  const savedContext = state.config.context ?? ""
   const connected = state.categorizer?.connected === true
   const [provider, setProvider] = useState<CategorizerProvider>(
     state.categorizer?.provider ?? "openrouter",
   )
   const [apiKey, setApiKey] = useState("")
-  const [onlyUncategorized, setOnlyUncategorized] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
@@ -100,7 +91,7 @@ export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
   const recategorize = async () => {
     setNotice(null)
     try {
-      const count = await state.recategorizeWithJev(onlyUncategorized)
+      const count = await state.categorizeWithJev()
       setNotice(fill(copy.done, { n: count }))
     } catch {
       setNotice(null)
@@ -228,14 +219,6 @@ export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={onlyUncategorized}
-              onChange={event => setOnlyUncategorized(event.target.checked)}
-            />
-            {copy.onlyUncategorized}
-          </label>
           <Button
             type="button"
             variant="outline"
@@ -276,7 +259,6 @@ export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
         title={copy.contextTitle}
         hint={copy.contextHint}
         saveLabel={copy.contextSave}
-        resetLabel={copy.contextReset}
         cancelLabel={copy.contextCancel}
         value={contextDraft}
         onChange={setContextDraft}
@@ -284,7 +266,6 @@ export function CategorizerCard({ state }: { state: ExpenseAnalysisState }) {
           void state.configApi.setContext(contextDraft.trim())
           setContextOpen(false)
         }}
-        onReset={() => setContextDraft(DEFAULT_JEV_CONTEXT)}
         onClose={() => setContextOpen(false)}
       />
     </Card>

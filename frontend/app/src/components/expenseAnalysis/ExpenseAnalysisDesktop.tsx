@@ -4,6 +4,9 @@ import { motion } from "framer-motion"
 import {
   Activity,
   AlertCircle,
+  Inbox,
+  Lightbulb,
+  ShieldCheck,
   ArrowRight,
   BarChart3,
   CalendarDays,
@@ -67,6 +70,9 @@ import {
 } from "./shared"
 import { AnalysisEntitySelector } from "./AnalysisEntitySelector"
 import { CategorizerCard } from "./CategorizerCard"
+import { CushionCard } from "./CushionCard"
+import { InsightsCard } from "./InsightsCard"
+import { ReviewCard } from "./ReviewCard"
 
 type Props = { state: ExpenseAnalysisState }
 
@@ -189,7 +195,7 @@ function MovementsPanel({
   const { t } = useI18n()
   const { selectionTxs, money, brush, openTransactions } = state
   const total = selectionTxs.reduce(
-    (sum, tx) => (tx.excluded ? sum : sum + tx.amount),
+    (sum, tx) => (tx.excluded ? sum : sum + tx.net_amount),
     0,
   )
   return (
@@ -363,11 +369,10 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
     kpis,
     ranking,
     daily,
-    rule,
     recurring,
     budgets,
     evolution,
-    current,
+    totalExpenses,
     money,
     loading,
     error,
@@ -560,16 +565,29 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
               value={money.format(kpis.expenses.value)}
               delta={kpis.expenses.delta}
               invert
+              sub={
+                kpis.expenses.reimbursed > 0 ? (
+                  <Sensitive className="text-muted-foreground">
+                    {fill(t.expenseAnalysis.kpis.reimbursed, {
+                      amount: money.format(kpis.expenses.reimbursed),
+                    })}
+                  </Sensitive>
+                ) : undefined
+              }
             />
             <Kpi
               icon={PiggyBank}
               iconClass="text-violet-500"
               label={t.expenseAnalysis.kpis.savingsRate}
-              value={money.formatPct(kpis.savingsRate.value, 1)}
+              value={
+                kpis.savingsRate.value === null
+                  ? "—"
+                  : money.formatPct(kpis.savingsRate.value, 1)
+              }
               sub={
                 <Sensitive className="text-muted-foreground">
                   {fill(t.expenseAnalysis.kpis.savingsRateSub, {
-                    saved: money.format(kpis.savingsRate.savings),
+                    saved: money.format(kpis.savingsRate.saved),
                     invested: money.format(kpis.savingsRate.invested),
                   })}
                 </Sensitive>
@@ -583,6 +601,33 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
               delta={kpis.avgDailySpend.delta}
               invert
             />
+          </motion.div>
+
+          <motion.div
+            variants={fadeListItem}
+            className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3"
+          >
+            <SectionCard
+              title={t.expenseAnalysis.insights.title}
+              icon={Lightbulb}
+            >
+              <InsightsCard state={state} />
+            </SectionCard>
+            <SectionCard
+              title={t.expenseAnalysis.review.title}
+              icon={Inbox}
+              subtitle={t.expenseAnalysis.review.subtitle}
+            >
+              <ReviewCard state={state} />
+            </SectionCard>
+            <SectionCard
+              className="lg:col-span-2 2xl:col-span-1"
+              title={t.expenseAnalysis.cushion.title}
+              icon={ShieldCheck}
+              subtitle={t.expenseAnalysis.cushion.subtitle}
+            >
+              <CushionCard state={state} />
+            </SectionCard>
           </motion.div>
 
           <motion.div variants={fadeListItem}>
@@ -801,7 +846,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
                       <span className="text-xl font-bold tabular-nums">
                         <Sensitive>
                           {money.format(
-                            selectedRanking?.value ?? current.expenses,
+                            selectedRanking?.value ?? totalExpenses,
                           )}
                         </Sensitive>
                       </span>
@@ -842,7 +887,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
                 <span className="text-xs text-muted-foreground">
                   <Sensitive className="text-muted-foreground">
                     {fill(t.expenseAnalysis.ranking.total, {
-                      amount: money.format(current.expenses),
+                      amount: money.format(totalExpenses),
                     })}
                   </Sensitive>
                 </span>
@@ -905,7 +950,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
               icon={Scale}
               subtitle={t.expenseAnalysis.rule.subtitle}
             >
-              <Rule503020Bars rule={rule} state={state} />
+              <Rule503020Bars state={state} />
             </SectionCard>
             <SectionCard
               title={t.expenseAnalysis.recurring.title}
@@ -990,7 +1035,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
                               value: money.isPrivate
                                 ? "••••"
                                 : money.format(
-                                    Number(payload[0].payload.expenses),
+                                    Number(payload[0].payload.consumption),
                                   ),
                               color: CHART_EXPENSE_COLOR,
                             },
@@ -1005,7 +1050,7 @@ export function ExpenseAnalysisDesktop({ state }: Props) {
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
-                    dataKey="expenses"
+                    dataKey="consumption"
                     fill={CHART_EXPENSE_COLOR}
                     radius={[4, 4, 0, 0]}
                   />

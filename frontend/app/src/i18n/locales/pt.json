@@ -4445,7 +4445,7 @@
     "navLabel": "Analysis",
     "refresh": "Refresh",
     "source": {
-      "placeholder": "Select a bank"
+      "placeholder": "All banks"
     },
     "categorizer": {
       "title": "Categorize with Jev",
@@ -4460,15 +4460,13 @@
       "connected": "Jev is connected",
       "disconnect": "Disconnect",
       "using": "{provider} · {hint}",
-      "onlyUncategorized": "Only uncategorized movements in this period",
-      "recategorize": "Recategorize",
+      "recategorize": "Classify what is pending",
       "working": "Categorizing…",
       "done": "Updated {n} movements",
       "context": "Context",
       "contextTitle": "Household context",
       "contextHint": "Used by Jev and by assistants connected through MCP to classify your spending. Adjust shops, habits or house rules.",
       "contextSave": "Save",
-      "contextReset": "Restore default",
       "contextCancel": "Cancel"
     },
     "presets": {
@@ -4493,7 +4491,8 @@
       "savingsRate": "Savings rate",
       "savingsRateSub": "{saved} saved + {invested} invested",
       "avgDailySpend": "Avg. daily spend",
-      "vsPrevious": "vs previous period"
+      "vsPrevious": "vs previous period",
+      "reimbursed": "{amount} paid back"
     },
     "cashflow": {
       "title": "Daily cashflow",
@@ -4517,8 +4516,9 @@
       "subtitle": "needs / wants / savings",
       "needs": "Needs",
       "wants": "Wants",
-      "savings": "Savings (invested)",
-      "target": "target {pct}%"
+      "savings": "Saved and invested",
+      "target": "target {pct}%",
+      "liquid": "Kept as cash"
     },
     "recurring": {
       "title": "Fixed costs & subscriptions",
@@ -4526,7 +4526,8 @@
       "perMonth": "/month (est.)",
       "description": "What goes out every month in fixed costs and subscriptions (last {months} months).",
       "empty": "No recurring expenses detected in the last {months} months.",
-      "months": "{n}m"
+      "months": "{n}m",
+      "next": "next {day}"
     },
     "budgets": {
       "title": "Budgets",
@@ -4559,7 +4560,8 @@
       "splitRemoveAll": "Remove split",
       "splitNote": "Note (optional)",
       "splitCategoryLabel": "Category",
-      "splitAmountLabel": "Amount"
+      "splitAmountLabel": "Amount",
+      "total": "Total budget / spent"
     },
     "heatmap": {
       "title": "Daily spending heatmap",
@@ -4586,23 +4588,12 @@
       "exclude": "Don't count this payment",
       "include": "Count this payment again",
       "excluded": "Excluded from analysis",
-      "createRule": "Also create a rule for similar movements",
-      "showAll": "Show all ({n})"
-    },
-    "rules": {
-      "title": "Categorization rules",
-      "subtitle": "applied before the built-in rules",
-      "description": "Case-insensitive regular expression matched against the movement concept. Optionally restrict it to an exact signed amount (e.g. -50).",
-      "pattern": "Pattern",
-      "patternPlaceholder": "e.g. mercadona|lidl",
-      "category": "Category",
-      "exactAmount": "Exact amount (optional)",
-      "add": "Add rule",
-      "empty": "No custom rules yet. Built-in rules for common Spanish merchants are always applied.",
-      "invalidPattern": "Invalid regular expression",
-      "uncategorized": "{n} uncategorized movements in this period",
-      "remove": "Remove rule",
-      "amountBadge": "= {amount}"
+      "showAll": "Show all ({n})",
+      "business": "business",
+      "paidOf": "of {amount}",
+      "remember": "Remember for {name}",
+      "markBusiness": "Mark as business",
+      "markPersonal": "Mark as personal"
     },
     "tabs": {
       "overview": "Overview",
@@ -4620,11 +4611,6 @@
     "noExpenses": "No spending in this period.",
     "noData": "No movements in this range.",
     "loadError": "Couldn't load the transactions",
-    "groups": {
-      "income": "Income",
-      "expense": "Expenses",
-      "transfer": "Transfers & savings"
-    },
     "categories": {
       "salary": "Salary",
       "otherIncome": "Other income",
@@ -4651,7 +4637,61 @@
       "softwareAi": "Software & AI",
       "education": "Education",
       "pets": "Pets",
-      "insurance": "Insurance"
+      "insurance": "Insurance",
+      "invoices": "Invoices",
+      "refunds": "Refunds",
+      "taxes": "Taxes",
+      "debt": "Debt",
+      "giftsDonations": "Gifts & donations",
+      "reimbursement": "Reimbursement",
+      "cancelled": "Cancelled"
+    },
+    "insights": {
+      "title": "What matters now",
+      "empty": "Nothing to point out.",
+      "forecast": "Spending forecast for this month",
+      "forecastDetail": "{spent} spent + {pending} of fixed charges + {variable} of daily life",
+      "forecastSaved": "Expected savings: {amount}",
+      "kinds": {
+        "budgetExceeded": "{category}: over budget, {amount} of {reference}.",
+        "budgetPace": "{category}: you will exceed the budget at this pace. {amount} of {reference} so far.",
+        "priceRise": "{subject} went up: {amount}, it was {reference}.",
+        "newRecurring": "New monthly charge: {subject}, {amount}.",
+        "duplicate": "Charged twice? {subject}, {amount} two times ({day}).",
+        "unusual": "Unusual expense: {subject}, {amount} ({day}).",
+        "categorySpike": "{category}: {amount} this month, your average is {reference}.",
+        "overspending": "On average you spend {amount} a month and earn {reference}.",
+        "uncategorized": "{amount} uncategorized, {reference}% of the last 90 days.",
+        "pendingMatches": "{reference} possible reimbursements to confirm ({amount}).",
+        "invoiceTaxes": "You received {amount} from invoices in 90 days. It may include VAT and taxes to be paid.",
+        "consentExpiring": "The permission of {subject} expires on {day}. Link it again."
+      }
+    },
+    "review": {
+      "title": "To review",
+      "subtitle": "what the engine is not sure about",
+      "empty": "Nothing pending.",
+      "matches": "Is this paying you back?",
+      "accept": "Yes, it is their part",
+      "reject": "Not related",
+      "categorize": "What is this?",
+      "categorizeHint": "It is remembered for every movement of the same shop.",
+      "choose": "Choose…",
+      "showLess": "Show less"
+    },
+    "cushion": {
+      "title": "Cushion",
+      "subtitle": "cash in all your accounts",
+      "runway": "Covers {months} months of spending",
+      "target": "Desired cushion",
+      "months": "{n} months",
+      "above": "{amount} above your cushion of {target}. Take taxes and planned expenses into account.",
+      "below": "{amount} short of your cushion of {target}.",
+      "atLeast": "at least {amount}",
+      "minimumHint": "The bank does not share this balance. It is the minimum according to transfers: enter the real one to track it.",
+      "setBalance": "Set the balance of {name}",
+      "realBalance": "Real balance today",
+      "save": "Save"
     }
   },
   "funds": {

@@ -78,6 +78,14 @@ import {
   ManualContributionsRequest,
 } from "../types/contributions"
 import type {
+  ExpenseAnalysisConfig,
+  FinancialOverview,
+  SpendingAnalysis,
+  SpendingChange,
+  SpendingMovement,
+  SpendingReview,
+} from "../types/expenseAnalysis"
+import type {
   MarketForecastClosedPositionsResponse,
   MarketForecastPnlResponse,
   MarketForecastPnlInterval,
@@ -101,7 +109,6 @@ import type {
 } from "../types/networthTimeline"
 import type { GainsTimeline, GainsTimelineQuery } from "../types/gainsTimeline"
 import {
-  AccountTx,
   TransactionQueryRequest,
   TransactionsResult,
   ManualTransactionPayload,
@@ -645,9 +652,6 @@ export async function restoreRecurringMovement(
   )
 }
 
-const ACCOUNT_TX_PAGE_SIZE = 500
-const ACCOUNT_TX_MAX_PAGES = 200
-
 export type CategorizerProvider = "openrouter" | "direct"
 
 export interface CategorizerStatus {
@@ -697,30 +701,62 @@ export async function categorizePayments(
   return (await getApiClient()).post("/analysis/categorize", body)
 }
 
-/**
- * All account (bank) transactions between two days, inclusive. Used by the
- * expense analysis, which needs the full set to aggregate client-side.
- */
-export async function getAccountTransactionsInRange(
-  fromDate: string,
-  toDate: string,
-  entityId?: string,
-): Promise<AccountTx[]> {
-  const all: AccountTx[] = []
-  for (let page = 1; page <= ACCOUNT_TX_MAX_PAGES; page++) {
-    const result = await getTransactions({
-      page,
-      limit: ACCOUNT_TX_PAGE_SIZE,
-      product_types: [ProductType.ACCOUNT],
-      entities: entityId ? [entityId] : undefined,
-      from_date: fromDate,
-      to_date: `${toDate}T23:59:59`,
-    })
-    const txs = (result.transactions ?? []) as AccountTx[]
-    all.push(...txs)
-    if (txs.length < ACCOUNT_TX_PAGE_SIZE) break
-  }
-  return all
+export interface SpendingQuery {
+  from: string
+  to: string
+  currency: string
+  entityId?: string | null
+  category?: string | null
+}
+
+const spendingParams = (query: Partial<SpendingQuery>): string => {
+  const params = new URLSearchParams()
+  if (query.from) params.set("from_date", query.from)
+  if (query.to) params.set("to_date", query.to)
+  if (query.currency) params.set("currency", query.currency)
+  if (query.entityId) params.set("entity", query.entityId)
+  if (query.category) params.set("category", query.category)
+  return params.toString()
+}
+
+export async function getSpendingAnalysis(
+  query: SpendingQuery,
+): Promise<SpendingAnalysis> {
+  return (await getApiClient()).get(
+    `/spending/analysis?${spendingParams(query)}`,
+  )
+}
+
+export async function getSpendingMovements(
+  query: SpendingQuery,
+): Promise<{ movements: SpendingMovement[] }> {
+  return (await getApiClient()).get(
+    `/spending/movements?${spendingParams(query)}`,
+  )
+}
+
+export async function getSpendingReview(
+  query: SpendingQuery,
+): Promise<SpendingReview> {
+  return (await getApiClient()).get(`/spending/review?${spendingParams(query)}`)
+}
+
+export async function getFinancialOverview(
+  currency: string,
+): Promise<FinancialOverview> {
+  return (await getApiClient()).get(
+    `/spending/overview?${spendingParams({ currency })}`,
+  )
+}
+
+export async function getSpendingConfig(): Promise<ExpenseAnalysisConfig> {
+  return (await getApiClient()).get("/spending/config")
+}
+
+export async function updateSpending(
+  change: SpendingChange,
+): Promise<ExpenseAnalysisConfig> {
+  return (await getApiClient()).post("/spending/changes", change)
 }
 
 export async function getMarketForecastPnl(

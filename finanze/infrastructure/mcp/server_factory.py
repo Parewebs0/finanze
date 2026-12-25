@@ -24,6 +24,7 @@ from infrastructure.mcp.tools import (
     market,
     positions,
     real_estate,
+    refresh,
     spending,
     transactions,
 )
@@ -47,6 +48,7 @@ _MODULES = [
     real_estate,
     calculations,
     fetch,
+    refresh,
 ]
 
 

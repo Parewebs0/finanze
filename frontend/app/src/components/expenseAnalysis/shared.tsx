@@ -8,6 +8,13 @@ import { useMemo, useState, type ReactNode } from "react"
 import {
   ArrowLeftRight,
   Briefcase,
+  Building2,
+  CircleSlash,
+  CreditCard,
+  FileText,
+  Gift,
+  Landmark,
+  Undo2,
   Car,
   ChevronDown,
   ChevronUp,
@@ -50,17 +57,17 @@ import { DatePicker } from "@/components/ui/DatePicker"
 import { Sensitive } from "@/components/ui/Sensitive"
 import { Badge } from "@/components/ui/Badge"
 import type {
-  AnalysisTx,
   BudgetStatus,
   ExpenseCategoryId,
   ExpenseSplitPart,
   RangePreset,
-  RecurringResult,
+  RecurringCharge,
+  SpendingMovement,
 } from "@/types/expenseAnalysis"
 import {
-  CATEGORY_LABELS,
   EXPENSE_CATEGORIES,
   RANGE_PRESETS,
+  assignableCategories,
   getCategory,
 } from "@/utils/expenseAnalysis"
 import type { ExpenseAnalysisState } from "@/hooks/useExpenseAnalysis"
@@ -81,6 +88,13 @@ export const SELECT_CLASS =
 
 const CATEGORY_ICONS: Record<ExpenseCategoryId, LucideIcon> = {
   salary: Briefcase,
+  invoices: FileText,
+  refunds: Undo2,
+  taxes: Landmark,
+  debt: CreditCard,
+  giftsDonations: Gift,
+  reimbursement: Undo2,
+  cancelled: CircleSlash,
   otherIncome: Coins,
   bizumReceived: HandCoins,
   interest: Percent,
@@ -121,9 +135,7 @@ export function fill(
 export function useCategoryLabel() {
   const { t } = useI18n()
   return (id: ExpenseCategoryId) =>
-    (t.expenseAnalysis.categories as Record<string, string>)[id] ??
-    CATEGORY_LABELS[id] ??
-    id
+    (t.expenseAnalysis.categories as Record<string, string>)[id] ?? id
 }
 
 export function CategoryIcon({
@@ -312,7 +324,7 @@ export function RecurringList({
   state,
   limit = 10,
 }: {
-  recurring: RecurringResult
+  recurring: { items: RecurringCharge[]; monthlyTotal: number }
   state: ExpenseAnalysisState
   limit?: number
 }) {
@@ -343,21 +355,24 @@ export function RecurringList({
       </div>
       <ul className="divide-y divide-border">
         {recurring.items.slice(0, limit).map(r => (
-          <li key={r.concept} className="flex items-center gap-3 py-2.5">
+          <li key={r.key} className="flex items-center gap-3 py-2.5">
             <CategoryIcon category={r.category} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium" title={r.concept}>
-                {r.concept}
+              <p className="truncate text-sm font-medium" title={r.name}>
+                {r.name}
               </p>
               <p className="text-xs text-muted-foreground">
-                {label(r.category)}
+                {label(r.category)} ·{" "}
+                {fill(t.expenseAnalysis.recurring.next, {
+                  day: money.formatDay(r.next_date),
+                })}
               </p>
             </div>
             <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-              {fill(t.expenseAnalysis.recurring.months, { n: r.monthsSeen })}
+              {fill(t.expenseAnalysis.recurring.months, { n: r.months_seen })}
             </Badge>
             <span className="text-sm font-semibold tabular-nums">
-              <Sensitive>{money.format(r.avgAmount)}</Sensitive>
+              <Sensitive>{money.format(r.last_amount)}</Sensitive>
             </span>
           </li>
         ))}
@@ -419,7 +434,7 @@ export function BudgetsEditor({
   const addPlanIncome = async () => {
     const v = Number(pIncomeAmt)
     if (!pIncomeCat || !pIncomeAmt || !(v >= 0)) return
-    await configApi.setPlanIncome(pIncomeCat as ExpenseCategoryId, v)
+    await configApi.setPlan(pIncomeCat as ExpenseCategoryId, v)
     setPIncomeCat("")
     setPIncomeAmt("")
   }
@@ -427,7 +442,7 @@ export function BudgetsEditor({
   const addPlanExpense = async () => {
     const v = Number(pExpAmt)
     if (!pExpCat || !pExpAmt || !(v >= 0)) return
-    await configApi.setPlanBudget(pExpCat as ExpenseCategoryId, v)
+    await configApi.setPlan(pExpCat as ExpenseCategoryId, v)
     setPExpCat("")
     setPExpAmt("")
   }
@@ -509,8 +524,8 @@ export function BudgetsEditor({
           setPExpAmt={setPExpAmt}
           onAddPlanIncome={addPlanIncome}
           onAddPlanExpense={addPlanExpense}
-          onRemoveIncome={cat => configApi.removePlanIncome(cat)}
-          onRemoveExpense={cat => configApi.removePlanBudget(cat)}
+          onRemoveIncome={cat => configApi.removePlan(cat)}
+          onRemoveExpense={cat => configApi.removePlan(cat)}
           t={t.expenseAnalysis.budgets}
         />
       )}
@@ -615,13 +630,17 @@ function BudgetRealMode({
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <ProgressBar pct={b.pct} color={b.color} thresholds />
-              {b.budget !== b.monthlyBudget && b.monthlyBudget > 0 && (
+              <ProgressBar
+                pct={b.pct_used}
+                color={getCategory(b.category).color}
+                thresholds
+              />
+              {b.budget !== b.monthly_budget && b.monthly_budget > 0 && (
                 <p className="text-[11px] text-muted-foreground">
                   <Sensitive className="text-muted-foreground">
                     {fill(t.periodHint, {
-                      amount: money.format(b.monthlyBudget),
-                      months: Math.round(b.budget / b.monthlyBudget),
+                      amount: money.format(b.monthly_budget),
+                      months: Math.round(b.budget / b.monthly_budget),
                     })}
                   </Sensitive>
                 </p>
@@ -632,7 +651,7 @@ function BudgetRealMode({
       )}
       {budgets.length > 0 && (
         <div className="flex items-center justify-between border-t pt-3 text-sm font-medium">
-          <span>Total presupuesto / gastado</span>
+          <span>{t.total}</span>
           <span className="tabular-nums">
             <Sensitive className="text-muted-foreground">
               {money.format(budgets.reduce((s, b) => s + b.budget, 0))}
@@ -896,10 +915,10 @@ export function MerchantsList({
   return (
     <ul className="space-y-2.5">
       {merchants.slice(0, limit).map(m => (
-        <li key={m.concept} className="space-y-1">
+        <li key={m.name} className="space-y-1">
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate" title={m.concept}>
-              {m.concept}{" "}
+            <span className="min-w-0 truncate" title={m.name}>
+              {m.name}{" "}
               <span className="text-xs text-muted-foreground">
                 ({fill(t.expenseAnalysis.ranking.times, { n: m.count })})
               </span>
@@ -923,41 +942,42 @@ export function MovementRow({
   state,
   touch = false,
 }: {
-  tx: AnalysisTx
+  tx: SpendingMovement
   state: ExpenseAnalysisState
   touch?: boolean
 }) {
   const { t } = useI18n()
   const label = useCategoryLabel()
   const { money, configApi } = state
+  const copy = t.expenseAnalysis.movements
   const [editing, setEditing] = useState(false)
   const [splitting, setSplitting] = useState(false)
-  // Income is classified by movement type, only expenses can be changed
-  const canEditCategory = tx.amount < 0
-  const options = useMemo(
-    () => EXPENSE_CATEGORIES.filter(c => c.group !== "income"),
-    [],
-  )
-  const excluded = tx.excluded === true
-  // A child of a split delegates the editor back to the parent so the user
-  // can manage all parts together from any of them.
-  const parentId = tx.parentId ?? tx.id
-  const currentSplit = (state.config.splits ?? []).find(
-    s => s.parentId === parentId,
-  )
-  const canSplit = tx.amount < 0
-  const splitPartCount = currentSplit?.parts.length ?? 0
+  const [remember, setRemember] = useState(Boolean(tx.merchant))
+  const parentId = tx.parent_id ?? tx.id
+  const split = state.config.splits.find(s => s.parentId === parentId)
+  const parts = split?.parts ?? []
+  // Set by matching two movements: changed by deciding on the match
+  const canEditCategory =
+    tx.category !== "reimbursement" && tx.category !== "cancelled"
+  const options = useMemo(() => assignableCategories(tx.amount), [tx.amount])
+  const total = parts.length
+    ? state.selectionTxs
+        .filter(m => m.parent_id === parentId)
+        .reduce((sum, m) => sum + m.amount, 0)
+    : tx.amount
+  const reimbursed = tx.net_amount !== tx.amount && tx.group === "expense"
+  const name = tx.party || tx.concept
+  const button = cn("shrink-0", touch ? "h-11 w-11" : "h-8 w-8")
+
   return (
-    <li className={cn("py-2.5", touch && "py-3", excluded && "opacity-60")}>
+    <li className={cn("py-2.5", touch && "py-3", tx.excluded && "opacity-60")}>
       <div className="flex items-center gap-3">
         <button
           type="button"
           disabled={!canEditCategory}
           onClick={() => setEditing(e => !e)}
           aria-label={
-            canEditCategory
-              ? t.expenseAnalysis.movements.changeCategory
-              : label(tx.category)
+            canEditCategory ? copy.changeCategory : label(tx.category)
           }
           title={label(tx.category)}
           className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -966,45 +986,44 @@ export function MovementRow({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium" title={tx.concept}>
-            {tx.concept}
-            {tx.parentId && splitPartCount > 0 && (
-              <Badge
-                variant="secondary"
-                className="ml-1.5 text-[10px] px-1.5 py-0 align-middle"
-              >
-                {fill(t.expenseAnalysis.budgets.splitBadge, {
-                  n: splitPartCount,
-                })}
-              </Badge>
+            {name}
+            {tx.note && (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · {tx.note}
+              </span>
             )}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {excluded
-              ? t.expenseAnalysis.movements.excluded
-              : label(tx.category)}{" "}
-            · {tx.entityName} · {money.formatDay(tx.date)}
+            {tx.excluded ? copy.excluded : label(tx.category)}
+            {tx.business && ` · ${copy.business}`} · {tx.entity_name} ·{" "}
+            {money.formatDay(tx.date)}
           </p>
         </div>
-        <span
-          className={cn(
-            "whitespace-nowrap text-sm font-semibold tabular-nums",
-            tx.amount >= 0 ? "text-green-600 dark:text-green-400" : "",
-          )}
-        >
+        <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">
           <Sensitive
             className={
-              tx.amount >= 0 ? "text-green-600 dark:text-green-400" : undefined
+              tx.amount >= 0 && tx.group === "income"
+                ? "text-green-600 dark:text-green-400"
+                : undefined
             }
           >
-            {money.formatSigned(tx.amount)}
+            {money.formatSigned(reimbursed ? tx.net_amount : tx.amount)}
           </Sensitive>
+          {reimbursed && (
+            <span className="block text-[11px] font-normal text-muted-foreground">
+              <Sensitive className="text-muted-foreground">
+                {fill(copy.paidOf, { amount: money.format(-tx.amount) })}
+              </Sensitive>
+            </span>
+          )}
         </span>
-        {canSplit && (
+        {tx.amount < 0 && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className={cn("shrink-0", touch ? "h-11 w-11" : "h-8 w-8")}
+            className={button}
             aria-label={t.expenseAnalysis.budgets.split}
             title={t.expenseAnalysis.budgets.split}
             onClick={() => setSplitting(s => !s)}
@@ -1016,20 +1035,12 @@ export function MovementRow({
           type="button"
           variant="ghost"
           size="icon"
-          className={cn("shrink-0", touch ? "h-11 w-11" : "h-8 w-8")}
-          aria-label={
-            excluded
-              ? t.expenseAnalysis.movements.include
-              : t.expenseAnalysis.movements.exclude
-          }
-          title={
-            excluded
-              ? t.expenseAnalysis.movements.include
-              : t.expenseAnalysis.movements.exclude
-          }
-          onClick={() => void configApi.toggleExcluded(tx.id)}
+          className={button}
+          aria-label={tx.excluded ? copy.include : copy.exclude}
+          title={tx.excluded ? copy.include : copy.exclude}
+          onClick={() => void configApi.setExcluded(tx.id, !tx.excluded)}
         >
-          {excluded ? (
+          {tx.excluded ? (
             <Eye className="h-4 w-4" />
           ) : (
             <EyeOff className="h-4 w-4" />
@@ -1037,14 +1048,15 @@ export function MovementRow({
         </Button>
       </div>
       {editing && (
-        <div className="mt-2 flex flex-col gap-2 rounded-md border bg-muted/40 p-2 sm:flex-row sm:items-center">
+        <div className="mt-2 flex flex-col gap-2 rounded-md border bg-muted/40 p-2 sm:flex-row sm:flex-wrap sm:items-center">
           <select
-            aria-label={t.expenseAnalysis.movements.changeCategory}
+            aria-label={copy.changeCategory}
             value={tx.category}
             onChange={async e => {
               await configApi.recategorize(
-                tx,
+                tx.id,
                 e.target.value as ExpenseCategoryId,
+                remember,
               )
               setEditing(false)
             }}
@@ -1056,22 +1068,42 @@ export function MovementRow({
               </option>
             ))}
           </select>
+          {tx.party && !tx.parent_id && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={e => setRemember(e.target.checked)}
+              />
+              {fill(copy.remember, { name: tx.party })}
+            </label>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-xs"
+            onClick={() => void configApi.setBusiness(tx.id, !tx.business)}
+          >
+            <Building2 className="mr-1 h-3.5 w-3.5" />
+            {tx.business ? copy.markPersonal : copy.markBusiness}
+          </Button>
         </div>
       )}
       {splitting && (
         <SplitEditor
-          totalAmount={Math.abs(tx.parentAmount ?? tx.amount)}
-          existing={currentSplit?.parts ?? []}
+          totalAmount={Math.round(Math.abs(total) * 100) / 100}
+          existing={parts}
           money={money}
           label={label}
           touch={touch}
           t={t.expenseAnalysis.budgets}
-          onSave={async parts => {
-            await configApi.setSplit(parentId, parts)
+          onSave={async next => {
+            await configApi.setSplit(parentId, next)
             setSplitting(false)
           }}
           onRemove={async () => {
-            await configApi.removeSplit(parentId)
+            await configApi.setSplit(parentId, [])
             setSplitting(false)
           }}
           onClose={() => setSplitting(false)}
@@ -1136,12 +1168,12 @@ function SplitEditor({
     ])
   }
 
-  const removePart = (id: string) => {
+  const removePart = (id?: string) => {
     setParts(ps => ps.filter(p => p.id !== id))
   }
 
   const updatePart = (
-    id: string,
+    id: string | undefined,
     patch: Partial<Pick<ExpenseSplitPart, "category" | "amount" | "note">>,
   ) => {
     setParts(ps => ps.map(p => (p.id === id ? { ...p, ...patch } : p)))
@@ -1189,7 +1221,7 @@ function SplitEditor({
               }
               className={cn(SELECT_CLASS, "col-span-5", touch && "h-11")}
             >
-              {EXPENSE_CATEGORIES.map(c => (
+              {assignableCategories(-1).map(c => (
                 <option key={c.id} value={c.id}>
                   {label(c.id)}
                 </option>

@@ -2,7 +2,7 @@ import { EntitySelector } from "@/components/EntitySelector"
 import type { ExpenseAnalysisState } from "@/hooks/useExpenseAnalysis"
 import { useI18n } from "@/i18n"
 
-/** Single connected bank or integration. Clearing the choice is ignored so the page never falls back to a global mix. */
+/** One connected bank, or all of them together when none is chosen. */
 export function AnalysisEntitySelector({
   state,
   className,
@@ -18,10 +18,7 @@ export function AnalysisEntitySelector({
       id="analysis-entity"
       entities={state.analysisEntities}
       selectedEntityIds={state.selectedEntityId ? [state.selectedEntityId] : []}
-      onSelectionChange={ids => {
-        const next = ids[0]
-        if (next) state.setSelectedEntity(next)
-      }}
+      onSelectionChange={ids => state.setSelectedEntity(ids[0] ?? null)}
       singleSelect
       placeholder={t.expenseAnalysis.source.placeholder}
       className={className}

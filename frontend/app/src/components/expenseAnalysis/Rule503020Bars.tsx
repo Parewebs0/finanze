@@ -3,38 +3,29 @@ import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/i18n"
 import { Sensitive } from "@/components/ui/Sensitive"
-import type { Rule503020Result } from "@/types/expenseAnalysis"
-import { rule503020Slices } from "@/utils/expenseAnalysis/savingsMetrics"
+import { getCategory } from "@/utils/expenseAnalysis"
 import type { ExpenseAnalysisState } from "@/hooks/useExpenseAnalysis"
+import { fill, useCategoryLabel } from "./shared"
 
-function fill(template: string, values: Record<string, string | number>) {
-  return Object.entries(values).reduce(
-    (acc, [k, v]) => acc.split(`{${k}}`).join(String(v)),
-    template,
-  )
-}
-
-const HINT = {
-  needs: "Vivienda, suministros, supermercado, transporte y salud.",
-  wants: "El resto de gastos (ocio, restaurantes, compras…).",
-  savings: "Solo lo clasificado como ahorro e inversión.",
-}
-
-export function Rule503020Bars({
-  rule,
-  state,
-}: {
-  rule: Rule503020Result
-  state: ExpenseAnalysisState
-}) {
+export function Rule503020Bars({ state }: { state: ExpenseAnalysisState }) {
   const { t } = useI18n()
-  const { money, current } = state
-  const slices = rule503020Slices(current)
+  const label = useCategoryLabel()
+  const { money, ranking, rule, kpis } = state
   const [open, setOpen] = useState<"needs" | "wants" | "savings" | null>(null)
-  const labelOf = (id: string) =>
-    id === "liquid"
-      ? "Líquido en la cuenta"
-      : ((t.expenseAnalysis.categories as Record<string, string>)[id] ?? id)
+  if (!rule) return null
+  const { invested, saved } = kpis.savingsRate
+  const items = {
+    needs: ranking
+      .filter(r => getCategory(r.category).need)
+      .map(r => ({ name: label(r.category), value: r.value })),
+    wants: ranking
+      .filter(r => !getCategory(r.category).need)
+      .map(r => ({ name: label(r.category), value: r.value })),
+    savings: [
+      { name: label("savingsInvestment"), value: invested },
+      { name: t.expenseAnalysis.rule.liquid, value: saved - invested },
+    ].filter(item => item.value !== 0),
+  }
 
   const rows = [
     {
@@ -64,10 +55,10 @@ export function Rule503020Bars({
     <div className="space-y-4">
       {rows.map(r => {
         const off = r.overIsBad
-          ? r.bucket.pct > r.bucket.target
-          : r.bucket.pct < r.bucket.target
+          ? r.bucket.pct_of_income > r.bucket.target_pct
+          : r.bucket.pct_of_income < r.bucket.target_pct
         const expanded = open === r.key
-        const items = slices[r.key]
+        const list = items[r.key]
         return (
           <div key={r.key} className="space-y-1.5">
             <button
@@ -93,13 +84,13 @@ export function Rule503020Bars({
                       : "text-green-600 dark:text-green-400",
                   )}
                 >
-                  {money.formatPct(r.bucket.pct, 1)}
+                  {money.formatPct(r.bucket.pct_of_income, 1)}
                 </span>
                 <span className="text-muted-foreground text-xs">
                   {" "}
                   /{" "}
                   {fill(t.expenseAnalysis.rule.target, {
-                    pct: r.bucket.target,
+                    pct: r.bucket.target_pct,
                   })}
                 </span>
               </span>
@@ -107,18 +98,18 @@ export function Rule503020Bars({
             <div
               className="relative h-2 rounded-full bg-muted"
               role="progressbar"
-              aria-valuenow={Math.round(r.bucket.pct)}
+              aria-valuenow={Math.round(r.bucket.pct_of_income)}
             >
               <div
                 className="h-full rounded-full"
                 style={{
-                  width: `${Math.min(100, Math.max(0, r.bucket.pct))}%`,
+                  width: `${Math.min(100, Math.max(0, r.bucket.pct_of_income))}%`,
                   backgroundColor: r.color,
                 }}
               />
               <div
                 className="absolute -top-1 -bottom-1 w-0.5 rounded bg-foreground/60"
-                style={{ left: `${r.bucket.target}%` }}
+                style={{ left: `${r.bucket.target_pct}%` }}
               />
             </div>
             <div className="text-xs text-muted-foreground tabular-nums">
@@ -128,21 +119,16 @@ export function Rule503020Bars({
             </div>
             {expanded && (
               <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2">
-                <p className="mb-2 text-xs text-muted-foreground">
-                  {HINT[r.key]}
-                </p>
-                {items.length === 0 ? (
+                {list.length === 0 ? (
                   <p className="text-xs text-muted-foreground">—</p>
                 ) : (
                   <ul className="space-y-1.5">
-                    {items.map(item => (
+                    {list.map(item => (
                       <li
-                        key={String(item.category)}
+                        key={item.name}
                         className="flex items-center justify-between gap-3 text-sm"
                       >
-                        <span className="truncate">
-                          {labelOf(item.category)}
-                        </span>
+                        <span className="truncate">{item.name}</span>
                         <Sensitive className="shrink-0 tabular-nums">
                           {money.format(item.value)}
                         </Sensitive>

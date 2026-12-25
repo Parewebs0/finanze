@@ -161,11 +161,8 @@ from application.use_cases.update_transaction_labels import (
 from application.use_cases.validate_ai_model import ValidateAIModelImpl
 from application.use_cases.get_ai_server_info import GetAIServerInfoImpl
 from application.use_cases.categorizer import CategorizerService
-from application.use_cases.expense_movements_loader import ExpenseMovementsLoader
+from application.use_cases.spending import SpendingService
 from application.use_cases.get_cashflow_summary import GetCashflowSummaryImpl
-from application.use_cases.get_expense_analysis import GetExpenseAnalysisImpl
-from application.use_cases.get_expense_movements import GetExpenseMovementsImpl
-from application.use_cases.update_expense_analysis import UpdateExpenseAnalysisImpl
 from application.use_cases.get_recurring_movements import GetRecurringMovementsImpl
 from application.use_cases.ignore_recurring_movement import (
     IgnoreRecurringMovementImpl,
@@ -1345,16 +1342,15 @@ class FinanzeServer:
             periodic_flow_repository,
             auto_contrib_repository,
         )
-        expense_movements_loader = ExpenseMovementsLoader(
+        spending_service = SpendingService(
             transaction_repository,
             entity_repository,
+            label_repository,
             exchange_rate_storage,
             settings_repository,
-        )
-        get_expense_analysis = GetExpenseAnalysisImpl(expense_movements_loader)
-        get_expense_movements = GetExpenseMovementsImpl(expense_movements_loader)
-        update_expense_analysis = UpdateExpenseAnalysisImpl(
-            settings_repository, transaction_repository
+            external_entity_repository,
+            last_fetches_repository,
+            get_networth_summary,
         )
         categorizer_service = CategorizerService(
             CategorizerConnectionRepository(db_client), JevCategorizerClient()
@@ -1550,6 +1546,7 @@ class FinanzeServer:
             ignore_recurring_movement_uc=ignore_recurring_movement,
             restore_recurring_movement_uc=restore_recurring_movement,
             categorizer_service=categorizer_service,
+            spending_service=spending_service,
             get_mcp_config_uc=get_mcp_config,
             update_mcp_config_uc=update_mcp_config,
             regenerate_mcp_token_uc=regenerate_mcp_token,
@@ -1608,9 +1605,7 @@ class FinanzeServer:
             get_recurring_movements=get_recurring_movements,
             ignore_recurring_movement=ignore_recurring_movement,
             restore_recurring_movement=restore_recurring_movement,
-            get_expense_analysis=get_expense_analysis,
-            get_expense_movements=get_expense_movements,
-            update_expense_analysis=update_expense_analysis,
+            spending=spending_service,
             get_exchange_rates=get_exchange_rates,
             get_euribor_rates=get_euribor_rates,
             get_instruments=get_instruments,
@@ -1634,6 +1629,7 @@ class FinanzeServer:
             calculate_savings=calculate_savings,
             calculate_loan=calculate_loan,
             forecast=forecast,
+            fetch_external_financial_data=fetch_external_financial_data,
             fetch_financial_data=fetch_financial_data,
         )
         version = resolve_version()
