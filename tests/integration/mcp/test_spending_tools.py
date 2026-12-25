@@ -1,7 +1,8 @@
 import json
+from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
@@ -11,15 +12,20 @@ from application.use_cases.categorizer import CategorizerService
 from domain.categorizer import CategorizerProvider
 from domain.dezimal import Dezimal
 from domain.available_sources import FinancialEntityStatus
+from domain.earnings_expenses import FlowStatus, FlowType, PendingFlow
 from domain.entity import Entity, EntityOrigin, EntityType, Feature
 from domain.exception.exceptions import TooManyRequests
 from domain.fetch_record import DataSource
 from domain.fetch_result import FetchResult, FetchResultCode
 from domain.global_position import ProductType
 from domain.mcp import McpToolCategory
-from domain.transactions import AccountTx, Transactions, TxType
+from domain.spending.changes import SpendingChange
+from domain.transactions import AccountTx, FundTx, Transactions, TxType
 from infrastructure.repository.categorizer.categorizer_connection_repository import (
     CategorizerConnectionRepository,
+)
+from infrastructure.repository.earnings_expenses.pending_flow_repository import (
+    PendingFlowRepository,
 )
 from infrastructure.repository.entity.entity_repository import EntitySQLRepository
 from infrastructure.repository.transaction.transaction_repository import (
@@ -31,6 +37,7 @@ WRITE_TOOLS = {
     "match_spending_reimbursement",
     "split_spending_movement",
     "exclude_spending_movement",
+    "set_movement_note",
     "mark_business_movement",
     "set_spending_budget",
     "set_spending_preferences",
@@ -130,12 +137,21 @@ async def test_changes_are_reflected_in_the_analysis(mcp_env, bank_txs):
         await _call(
             client,
             "categorize_spending_movements",
-            {"assignments": [{"movement_id": bank_txs["odd"], "category": "leisure"}]},
+            {
+                "assignments": [
+                    {"movement_id": bank_txs["odd"], "category": "leisure"}
+                ],
+                "confirmed_by_user": True,
+            },
         )
         await _call(
             client,
             "match_spending_reimbursement",
-            {"received_id": bank_txs["half"], "expense_id": bank_txs["dinner"]},
+            {
+                "received_id": bank_txs["half"],
+                "expense_ids": [bank_txs["dinner"]],
+                "confirmed_by_user": True,
+            },
         )
         await _call(
             client,
@@ -158,6 +174,7 @@ async def test_changes_are_reflected_in_the_analysis(mcp_env, bank_txs):
                 "savings_pocket": "Cuenta Remunerada",
                 "savings_pocket_balance": 900,
                 "emergency_fund_months": 6,
+                "tax_reserve_pct": 30,
             },
         )
         analysis = await _call(client, "get_spending_analysis", MAY)
@@ -209,7 +226,10 @@ async def test_invalid_changes_are_rejected(mcp_env, bank_txs):
             return await _call(
                 client,
                 "categorize_spending_movements",
-                {"assignments": [{"movement_id": movement_id, "category": category}]},
+                {
+                    "assignments": [{"movement_id": movement_id, "category": category}],
+                    "confirmed_by_user": True,
+                },
             )
 
         assert "not found" in await categorize(str(uuid4()))
@@ -224,7 +244,9 @@ async def test_invalid_changes_are_rejected(mcp_env, bank_txs):
             },
         )
         assert "received" in await _call(
-            client, "match_spending_reimbursement", {"received_id": bank_txs["shop"]}
+            client,
+            "match_spending_reimbursement",
+            {"received_id": bank_txs["shop"], "confirmed_by_user": True},
         )
 
 
@@ -295,3 +317,133 @@ async def test_refresh_covers_every_bank_and_survives_a_failure(mcp_env):
     }
     request = mcp_env.ucs.fetch_financial_data.execute.call_args.args[0]
     assert request.login_options.avoid_new_login is True
+
+
+@pytest.mark.asyncio
+async def test_an_assistant_decides_alone_only_when_allowed(mcp_env, bank_txs):
+    config = await mcp_env.configure(enabled=True, read_only=False)
+
+    async with mcp_env.connect(config["token"]) as client:
+
+        async def categorize(movement_id, category, **extra):
+            assignment = {"movement_id": movement_id, "category": category}
+            return await _call(
+                client,
+                "categorize_spending_movements",
+                {"assignments": [assignment], **extra},
+            )
+
+        async def pending():
+            return await _call(client, "get_spending_review", MAY)
+
+        assert "asked first" in await categorize(bank_txs["odd"], "leisure")
+        assert "only after the user agrees" in (await pending())["how_to_decide"]
+
+        await mcp_env.ucs.spending.update(SpendingChange(assistant_review=True))
+        assert "on your own" in (await pending())["how_to_decide"]
+        assert await categorize(bank_txs["odd"], "leisure") == {"categorized": 1}
+        listed = await _call(
+            client, "list_spending_movements", {**MAY, "search": "xyzw"}
+        )
+        assert {m["category_source"] for m in listed["movements"]} == {"assistant"}
+        # It can correct itself, but not the user
+        assert await categorize(bank_txs["odd"], "shopping") == {"categorized": 1}
+        await categorize(bank_txs["odd"], "pets", confirmed_by_user=True)
+        assert "already decided" in await categorize(bank_txs["odd"], "leisure")
+        profile = await _call(client, "get_spending_profile")
+        assert profile["learned_merchants"] == {"xyzw": "pets"}
+
+
+@pytest.mark.asyncio
+async def test_rejecting_a_pair_is_saved(mcp_env, bank_txs):
+    config = await mcp_env.configure(enabled=True, read_only=False)
+
+    async with mcp_env.connect(config["token"]) as client:
+        await _call(
+            client,
+            "match_spending_reimbursement",
+            {
+                "received_id": bank_txs["half"],
+                "expense_ids": [bank_txs["dinner"]],
+                "reject": True,
+                "confirmed_by_user": True,
+            },
+        )
+        pending = await _call(client, "get_spending_review", MAY)
+
+    pairs = [
+        (s["received"]["id"], s["expense"]["id"])
+        for s in pending.get("suggested_reimbursements", [])
+    ]
+    assert (bank_txs["half"], bank_txs["dinner"]) not in pairs
+    saved = (await mcp_env.ucs.spending.config()).rejectedMatches
+    assert [(m.inflowId, m.expenseId) for m in saved] == [
+        (bank_txs["half"], bank_txs["dinner"])
+    ]
+
+
+@pytest.mark.asyncio
+async def test_purchases_and_planned_payments_come_from_the_database(mcp_env, bank_txs):
+    transactions = TransactionSQLRepository(client=mcp_env.db_client)
+    cash = await transactions.get_by_id(UUID(bank_txs["odd"]))
+    fund = FundTx(
+        id=uuid4(),
+        ref="order-1",
+        name="Fondo Demo",
+        amount=Dezimal("410.5"),
+        currency="EUR",
+        type=TxType.BUY,
+        date=datetime(2026, 5, 12, tzinfo=tzlocal()),
+        order_date=datetime(2026, 5, 11, tzinfo=tzlocal()),
+        entity=cash.entity,
+        source=DataSource.REAL,
+        product_type=ProductType.FUND,
+        shares=Dezimal(3),
+        price=Dezimal("136.83"),
+        fees=Dezimal(0),
+    )
+    await transactions.save(Transactions(investment=[fund], account=[]))
+    flows = PendingFlowRepository(client=mcp_env.db_client)
+    for name, kind in (("Cuota", FlowType.EXPENSE), ("Cobro", FlowType.EARNING)):
+        await flows.save(
+            PendingFlow(
+                id=None,
+                name=name,
+                amount=Dezimal(130),
+                currency="EUR",
+                flow_type=kind,
+                category=None,
+                status=FlowStatus.ACTIVE,
+                date=None,
+                icon=None,
+            )
+        )
+
+    spending = mcp_env.ucs.spending
+    (bought,) = await spending._purchases([cash], set(), lambda amount, _: amount)
+    assert (bought.date.day, bought.amount) == (11, 410.5)
+    paid = replace(cash, linked_tx="order-1")
+    assert not await spending._purchases([paid], set(), lambda amount, _: amount)
+    overview = await spending.overview("EUR")
+    assert [(p.name, p.amount) for p in overview.planned_payments] == [("Cuota", 130)]
+
+
+@pytest.mark.asyncio
+async def test_a_note_explains_a_movement(mcp_env, bank_txs):
+    config = await mcp_env.configure(enabled=True, read_only=False)
+    async with mcp_env.connect(config["token"]) as client:
+        await _call(
+            client,
+            "set_movement_note",
+            {"movement_id": bank_txs["odd"], "note": " Regalo  de Ana "},
+        )
+        found = await _call(
+            client, "list_spending_movements", {**MAY, "search": "regalo"}
+        )
+        assert [m["user_note"] for m in found["movements"]] == ["Regalo de Ana"]
+        await _call(client, "set_movement_note", {"movement_id": bank_txs["odd"]})
+        by_shop = await _call(
+            client, "get_spending_analysis", {**MAY, "category": "groceries"}
+        )
+    assert (await mcp_env.ucs.spending.config()).notes == {}
+    assert [m["name"] for m in by_shop["top_merchants"]] == ["Mercadona"]

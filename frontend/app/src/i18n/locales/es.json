@@ -4686,7 +4686,8 @@
       "paidOf": "de {amount}",
       "remember": "Recordar para {name}",
       "markBusiness": "Marcar como actividad",
-      "markPersonal": "Marcar como personal"
+      "markPersonal": "Marcar como personal",
+      "byAssistant": "tu asistente"
     },
     "tabs": {
       "overview": "Resumen",
@@ -4728,6 +4729,7 @@
       "cashWithdrawal": "Efectivo",
       "beauty": "Belleza",
       "softwareAi": "Software e IA",
+      "services": "Servicios profesionales",
       "education": "Formación",
       "pets": "Mascotas",
       "insurance": "Seguros",
@@ -4770,7 +4772,9 @@
       "categorize": "¿Qué es esto?",
       "categorizeHint": "Se recuerda para todos los movimientos del mismo comercio.",
       "choose": "Elegir…",
-      "showLess": "Ver menos"
+      "showLess": "Ver menos",
+      "assistant": "Que mi asistente clasifique lo que tenga claro",
+      "assistantHint": "Lo hace sin preguntarte y te consulta las dudas. No cambia lo que tú hayas decidido."
     },
     "cushion": {
       "title": "Colchón",
@@ -4781,6 +4785,9 @@
       "above": "{amount} por encima de tu colchón de {target}. Descuenta impuestos y gastos previstos.",
       "below": "Te faltan {amount} para tu colchón de {target}.",
       "atLeast": "al menos {amount}",
+      "planned": "Pagos previstos (90 días)",
+      "taxReserve": "Apartar para impuestos de lo que facturas",
+      "taxReserved": "{amount} apartados: no cuentan para el colchón",
       "minimumHint": "El banco no comparte este saldo. Es el mínimo según los traspasos: indica el real para seguirlo.",
       "setBalance": "Indicar el saldo de {name}",
       "realBalance": "Saldo real de hoy",

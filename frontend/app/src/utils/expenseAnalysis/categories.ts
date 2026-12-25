@@ -26,6 +26,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "travel", group: "expense", color: "#38bdf8" },
   { id: "beauty", group: "expense", color: "#f472b6" },
   { id: "softwareAi", group: "expense", color: "#818cf8" },
+  { id: "services", group: "expense", color: "#0ea5e9" },
   { id: "education", group: "expense", color: "#fbbf24" },
   { id: "pets", group: "expense", color: "#fb923c" },
   { id: "insurance", group: "expense", color: "#7dd3fc", need: true },

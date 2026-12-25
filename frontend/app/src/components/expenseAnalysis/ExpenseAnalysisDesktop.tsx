@@ -47,7 +47,7 @@ import { Button } from "@/components/ui/Button"
 import { Sensitive } from "@/components/ui/Sensitive"
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner"
 import type { ExpenseAnalysisState } from "@/hooks/useExpenseAnalysis"
-import { heatmapWeeks } from "@/utils/expenseAnalysis"
+import { heatmapCeiling, heatmapWeeks } from "@/utils/expenseAnalysis"
 import {
   BudgetsEditor,
   CHART_AXIS_TICK,
@@ -253,10 +253,7 @@ function YearHeatmap({ state }: Props) {
     () => heatmapWeeks(heatmap, heatmapYear),
     [heatmap, heatmapYear],
   )
-  const max = useMemo(
-    () => Math.max(1, ...heatmap.map(d => d.spent)),
-    [heatmap],
-  )
+  const max = useMemo(() => heatmapCeiling(heatmap), [heatmap])
   const rangeBrush = brush && brush.from !== brush.to ? brush : null
   const inBrush = (d: string) =>
     !!rangeBrush && d >= rangeBrush.from && d <= rangeBrush.to

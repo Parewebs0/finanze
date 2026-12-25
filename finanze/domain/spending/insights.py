@@ -16,7 +16,9 @@ from domain.spending.analysis import (
     baseline_months,
     budget_status,
     consumption_of,
+    add_months,
     counted,
+    covered_since,
     in_range,
     pct1,
     recurring_charges,
@@ -37,6 +39,8 @@ UPCOMING_DAYS = 31
 CONSENT_ALERT_DAYS = 14
 # Several tickets of the same price in a day are normal here
 _REPEATED_CATEGORIES = {"transport", "restaurants"}
+
+PLANNED_DAYS = 90
 
 
 class InsightKind(str, Enum):
@@ -114,6 +118,15 @@ class ConnectionStatus:
 
 
 @dataclass
+class PlannedPayment:
+    """One-off expense the user expects, from the pending flows."""
+
+    name: str
+    amount: float
+    day: Optional[date] = None
+
+
+@dataclass
 class FinancialOverview:
     currency: str
     date: date
@@ -127,11 +140,18 @@ class FinancialOverview:
     fixed_monthly_charges: float
     runway_months: Optional[float]
     emergency_fund_target: Optional[float]
+    # Cash minus the tax reserve, planned payments and the emergency fund
     investable_cash: Optional[float]
     alerts: list[Insight]
     connections: list[ConnectionStatus]
-    history_since: Optional[date] = None
+    # Averages only use complete months from this day on
+    complete_since: Optional[date] = None
     investment_notes: Optional[str] = None
+    # Cash that will go to taxes on invoices, 0 when the user has not set a share
+    tax_reserve: float = 0
+    # Cash minus the tax reserve and planned payments: what is really free
+    available_cash: float = 0
+    planned_payments: list[PlannedPayment] = field(default_factory=list)
 
 
 def average_month(months: list[MonthPoint]) -> Optional[MonthPoint]:
@@ -192,18 +212,31 @@ def forecast_month(
     )
 
 
-def _budget_alerts(movements, config, today: date) -> list[Insight]:
+def _budget_alerts(
+    movements, config, recurring: list[RecurringCharge], today: date
+) -> list[Insight]:
     start = today.replace(day=1)
     last_day = calendar.monthrange(today.year, today.month)[1]
+    current = in_range(movements, start, today)
+    fixed_keys = {(r.key, r.category) for r in recurring}
     result = []
-    for budget in budget_status(
-        in_range(movements, start, today), config.budgets, start, today
-    ):
+    for budget in budget_status(current, config.budgets, start, today):
+        # Rent is paid once: only the rest grows with the days
+        fixed = -sum(
+            m.net_amount
+            for m in current
+            if m.category == budget.category and (m.party_key, m.category) in fixed_keys
+        )
+        pending = sum(
+            r.last_amount
+            for r in recurring
+            if r.category == budget.category
+            and today < r.next_date <= today.replace(day=last_day)
+        )
+        expected = fixed + pending + (budget.spent - fixed) / today.day * last_day
         if budget.remaining < 0:
             kind, severity = InsightKind.BUDGET_EXCEEDED, Severity.HIGH
-        elif (
-            today.day >= 7 and budget.spent / today.day * last_day > budget.budget * 1.1
-        ):
+        elif today.day >= 7 and expected > budget.budget * 1.1:
             kind, severity = InsightKind.BUDGET_PACE, Severity.MEDIUM
         else:
             continue
@@ -227,12 +260,16 @@ def _recurring_alerts(
     for charge in recurring:
         others = [
             -m.net_amount
-            for m in movements
+            for m in sorted(movements, key=lambda m: m.date)
             if m.party_key == charge.key
+            and m.category == charge.category
             and m.date < charge.last_date
             and m.net_amount < 0
         ]
         usual = median(others) if others else charge.last_amount
+        if others and others[-1] >= charge.last_amount * (1 - PRICE_RISE):
+            # It already was this price the time before
+            usual = charge.last_amount
         if charge.last_amount > usual * (1 + PRICE_RISE) + 0.01:
             result.append(
                 Insight(
@@ -409,12 +446,24 @@ def find_insights(
     movements = counted(ledger)
     months = baseline_months(movements, today)
     recurring = recurring_charges(movements, today)
+    budgets = _budget_alerts(movements, config, recurring, today)
+    # One alert per category is enough
+    warned = {a.category for a in budgets}
     alerts = [
-        *_budget_alerts(movements, config, today),
+        *budgets,
         *_recurring_alerts(movements, recurring, today),
         *_movement_alerts(movements, today),
-        *_month_alerts(movements, months, today),
-        *_data_alerts(ledger, movements, today),
+        *(
+            a
+            for a in _month_alerts(movements, months, today)
+            if a.category is None or a.category not in warned
+        ),
+        *(
+            a
+            for a in _data_alerts(ledger, movements, today)
+            # Already set aside
+            if a.kind != InsightKind.INVOICE_TAXES or not config.taxReservePct
+        ),
     ]
     return SpendingInsights(
         currency=currency,
@@ -436,19 +485,19 @@ def pocket_balances(
     ledger: Ledger, anchors: list[ExpenseSavingsPocket], today: date
 ) -> list[PocketBalance]:
     flows: dict[str, list[Movement]] = defaultdict(list)
+    seen: dict[str, str] = {}
     for movement in ledger.movements:
         if movement.pocket and movement.date <= today:
-            flows[movement.pocket].append(movement)
+            flows[movement.pocket.lower()].append(movement)
+            seen.setdefault(movement.pocket.lower(), movement.pocket)
     known = {a.name.lower(): a for a in anchors}
-    names = {name.lower(): name for name in flows} | {
-        a.name.lower(): a.name for a in anchors
-    }
+    names = {a.name.lower(): a.name for a in anchors} | seen
     result = []
     for key, name in names.items():
         anchor = known.get(key)
         balance = anchor.balance if anchor else 0.0
         lowest = 0.0
-        for movement in sorted(flows.get(name, []), key=lambda m: m.date):
+        for movement in sorted(flows.get(key, []), key=lambda m: m.date):
             if anchor and movement.date <= anchor.date:
                 continue
             balance -= movement.amount
@@ -481,6 +530,21 @@ def consent_alerts(connections: list[ConnectionStatus]) -> list[Insight]:
     ]
 
 
+def tax_reserve(movements: list[Movement], pct: float, today: date) -> float:
+    """Part of the invoices received that belongs to the next tax returns. The
+    ones of a quarter are filed in the first weeks after it."""
+    quarter = date(today.year, (today.month - 1) // 3 * 3 + 1, 1)
+    filing_ends = 30 if quarter.month == 1 else 20
+    if today.month == quarter.month and today.day <= filing_ends:
+        quarter = add_months(quarter, -3)
+    invoiced = sum(
+        m.net_amount
+        for m in movements
+        if m.category == INVOICES and quarter <= m.date <= today
+    )
+    return round2(max(0.0, invoiced) * pct / 100)
+
+
 def build_overview(
     ledger: Ledger,
     config: ExpenseAnalysisConfig,
@@ -490,12 +554,18 @@ def build_overview(
     breakdown: dict[str, float],
     account_cash: float,
     connections: list[ConnectionStatus],
+    planned: Optional[list[PlannedPayment]] = None,
 ) -> FinancialOverview:
     movements = counted(ledger)
     insights = find_insights(ledger, config, currency, today)
     pockets = pocket_balances(ledger, config.savingsPockets, today)
     hidden = round2(sum(p.balance for p in pockets))
     cash = round2(account_cash + hidden)
+    reserve = tax_reserve(movements, config.taxReservePct, today)
+    own = max(0.0, cash - reserve)
+    limit = today + timedelta(days=PLANNED_DAYS)
+    planned = [p for p in planned or [] if p.day is None or p.day <= limit]
+    committed = sum(p.amount for p in planned)
     mean = average_month(baseline_months(movements, today))
     spending = mean.consumption if mean and mean.consumption > 0 else None
     target = round2(spending * config.emergencyMonths) if spending else None
@@ -513,11 +583,14 @@ def build_overview(
         average_month=mean,
         forecast=insights.forecast,
         fixed_monthly_charges=round2(sum(r.last_amount for r in recurring)),
-        runway_months=pct1(cash / spending) if spending else None,
+        runway_months=pct1(own / spending) if spending else None,
+        tax_reserve=reserve,
+        available_cash=round2(max(0.0, own - committed)),
+        planned_payments=planned,
         emergency_fund_target=target,
-        investable_cash=round2(max(0.0, cash - target)) if target else None,
+        investable_cash=round2(max(0.0, own - committed - target)) if target else None,
         alerts=[*consent_alerts(connections), *insights.alerts],
         connections=connections,
-        history_since=min((m.date for m in ledger.movements), default=None),
+        complete_since=covered_since(ledger.movements, today),
         investment_notes=config.investmentNotes,
     )

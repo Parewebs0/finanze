@@ -21,9 +21,12 @@ from domain.spending.categories import (
     INFLOW_CATEGORIES,
     OUTFLOW_CATEGORIES,
 )
-from domain.spending.concept import merchant_key
+from domain.spending.concept import merchant_key, saved_keys
 from domain.spending.ledger import Ledger, Movement, round2, split_parent_id
 from pydantic.dataclasses import dataclass
+
+
+MAX_NOTE_LENGTH = 200
 
 
 @dataclass
@@ -42,6 +45,10 @@ class MatchDecision:
     expense_id: Optional[str] = None
     # Forget the decision and let the engine choose again
     forget: bool = False
+    # They are not related, but the money may pay back another expense
+    reject: bool = False
+    # Add it to the expenses the money already pays back
+    keep_others: bool = False
 
 
 @dataclass
@@ -56,6 +63,13 @@ class SplitChange:
     movement_id: str
     # An empty list undoes the split
     parts: list[SplitPart] = field(default_factory=list)
+
+
+@dataclass
+class NoteChange:
+    movement_id: str
+    # Empty removes it
+    note: Optional[str] = None
 
 
 @dataclass
@@ -95,17 +109,25 @@ class SpendingChange:
     matches: list[MatchDecision] = field(default_factory=list)
     splits: list[SplitChange] = field(default_factory=list)
     exclusions: list[ExclusionChange] = field(default_factory=list)
+    notes: list[NoteChange] = field(default_factory=list)
     business: list[BusinessChange] = field(default_factory=list)
     budgets: list[BudgetChange] = field(default_factory=list)
     pockets: list[PocketChange] = field(default_factory=list)
+    assistant_review: Optional[bool] = None
+    # The categories and matches come from an assistant deciding on its own
+    by_assistant: bool = False
     context: Optional[str] = None
     investment_notes: Optional[str] = None
     emergency_months: Optional[float] = None
+    tax_reserve_pct: Optional[float] = None
 
 
 class _Changes:
-    def __init__(self, config: ExpenseAnalysisConfig, ledger: Ledger):
+    def __init__(
+        self, config: ExpenseAnalysisConfig, ledger: Ledger, by_assistant: bool
+    ):
         self.config = config
+        self.by_assistant = by_assistant
         self.movements = {m.id: m for m in ledger.movements}
         # A split movement is only in the ledger through its parts
         self.totals = {}
@@ -126,6 +148,14 @@ class _Changes:
             return self.totals[movement_id]
         return self.find(movement_id).amount
 
+    def protect(self, decisions, name: Optional[str]) -> None:
+        """What the user decided is not up to an assistant."""
+        if self.by_assistant and any(not d.byAssistant for d in decisions):
+            raise ValueError(
+                f"The user already decided about {name or 'this movement'}. "
+                "Ask before changing it, then use confirmed_by_user"
+            )
+
     def categorize(self, item: CategoryAssignment) -> None:
         movement = self.find(item.movement_id)
         allowed = INFLOW_CATEGORIES if movement.amount > 0 else OUTFLOW_CATEGORIES
@@ -136,6 +166,8 @@ class _Changes:
                 f"Use one of: {', '.join(allowed)}"
             )
         if movement.parent_id:
+            if self.by_assistant:
+                raise ValueError("The user split this movement. Ask before changing it")
             self._categorize_part(movement, item.category)
             return
         remember = (
@@ -143,16 +175,31 @@ class _Changes:
             if item.remember is not None
             else bool(movement.merchant) and movement.amount < 0
         )
-        overrides = [o for o in self.config.overrides if o.txId != movement.id]
         rules = self.config.merchantRules
+        self.protect(
+            [
+                *(o for o in self.config.overrides if o.txId == movement.id),
+                *(r for r in rules if movement.party_key in saved_keys(r.merchant)),
+            ],
+            movement.party,
+        )
+        overrides = [o for o in self.config.overrides if o.txId != movement.id]
         if remember and movement.party:
             key = movement.party_key
-            rules = [r for r in rules if r.merchant != key] + [
-                ExpenseMerchantRule(merchant=key, category=item.category)
+            rules = [r for r in rules if key not in saved_keys(r.merchant)] + [
+                ExpenseMerchantRule(
+                    merchant=key,
+                    category=item.category,
+                    byAssistant=self.by_assistant,
+                )
             ]
         else:
             overrides.append(
-                ExpenseCategoryOverride(txId=movement.id, category=item.category)
+                ExpenseCategoryOverride(
+                    txId=movement.id,
+                    category=item.category,
+                    byAssistant=self.by_assistant,
+                )
             )
         self.config = replace(self.config, overrides=overrides, merchantRules=rules)
 
@@ -183,17 +230,37 @@ class _Changes:
             raise ValueError("inflow_id has to be money received")
         if item.expense_id and self.amount(split_parent_id(item.expense_id)) >= 0:
             raise ValueError("expense_id has to be an expense")
-        matches = [m for m in self.config.matches if m.inflowId != item.inflow_id]
-        if not item.forget:
-            matches.append(
-                ExpenseMatch(
-                    inflowId=item.inflow_id,
-                    expenseId=split_parent_id(item.expense_id)
-                    if item.expense_id
-                    else None,
-                )
-            )
-        self.config = replace(self.config, matches=matches)
+        if item.reject and not item.expense_id:
+            raise ValueError("expense_id is needed to reject a pair")
+        config = self.config
+        expense_id = split_parent_id(item.expense_id) if item.expense_id else None
+        same_pair = [
+            m
+            for m in config.rejectedMatches
+            if m.inflowId == item.inflow_id and m.expenseId == expense_id
+        ]
+        decided = [m for m in config.matches if m.inflowId == item.inflow_id]
+        self.protect([*decided, *same_pair], inflow.party)
+        decision = ExpenseMatch(
+            inflowId=item.inflow_id,
+            expenseId=expense_id,
+            byAssistant=self.by_assistant,
+        )
+        matches = [m for m in config.matches if m not in decided]
+        rejected = [m for m in config.rejectedMatches if m not in same_pair]
+        if item.forget:
+            rejected = [m for m in rejected if m.inflowId != item.inflow_id]
+        elif item.reject:
+            rejected.append(decision)
+            # Rejecting one pair does not undo a decision about another
+            matches += [m for m in decided if m.expenseId != expense_id]
+        else:
+            if item.keep_others and expense_id:
+                matches += [
+                    m for m in decided if m.expenseId and m.expenseId != expense_id
+                ]
+            matches.append(decision)
+        self.config = replace(config, matches=matches, rejectedMatches=rejected)
 
     def split(self, item: SplitChange) -> None:
         parent = split_parent_id(item.movement_id)
@@ -225,6 +292,14 @@ class _Changes:
             )
         self.config = replace(self.config, splits=splits)
 
+    def note(self, item: NoteChange) -> None:
+        movement_id = split_parent_id(item.movement_id)
+        self.amount(movement_id)
+        notes = {k: v for k, v in self.config.notes.items() if k != movement_id}
+        if text := " ".join((item.note or "").split()):
+            notes[movement_id] = text[:MAX_NOTE_LENGTH]
+        self.config = replace(self.config, notes=notes)
+
     def exclude(self, item: ExclusionChange) -> None:
         self.find(item.movement_id)
         excluded = [i for i in self.config.excluded if i != item.movement_id]
@@ -238,7 +313,9 @@ class _Changes:
         merchants = list(self.config.businessMerchants)
         single = {k: v for k, v in self.config.businessMovements.items() if k != key}
         if item.remember and movement.party:
-            merchants = [m for m in merchants if m != movement.party_key]
+            merchants = [
+                m for m in merchants if movement.party_key not in saved_keys(m)
+            ]
             if item.business:
                 merchants.append(movement.party_key)
         else:
@@ -283,7 +360,12 @@ class _Changes:
 def apply_change(
     config: ExpenseAnalysisConfig, change: SpendingChange, ledger: Ledger, today: date
 ) -> ExpenseAnalysisConfig:
-    changes = _Changes(config, ledger)
+    if change.by_assistant and not config.assistantReview:
+        raise ValueError(
+            "The user wants to be asked first. Propose it, and use "
+            "confirmed_by_user once they agree"
+        )
+    changes = _Changes(config, ledger, change.by_assistant)
     for item in change.categories:
         if item.category not in ALL_CATEGORIES:
             raise ValueError(f"Unknown category '{item.category}'")
@@ -292,6 +374,8 @@ def apply_change(
         changes.match(item)
     for item in change.splits:
         changes.split(item)
+    for item in change.notes:
+        changes.note(item)
     for item in change.exclusions:
         changes.exclude(item)
     for item in change.business:
@@ -306,14 +390,22 @@ def apply_change(
         keys = {merchant_key(name) for name in change.forget_merchants}
         config = replace(
             config,
-            merchantRules=[r for r in config.merchantRules if r.merchant not in keys],
+            merchantRules=[
+                r for r in config.merchantRules if not keys & saved_keys(r.merchant)
+            ],
         )
+    if change.assistant_review is not None:
+        config = replace(config, assistantReview=change.assistant_review)
     if change.context is not None:
         config = replace(config, context=change.context.strip() or None)
     if change.investment_notes is not None:
         config = replace(
             config, investmentNotes=change.investment_notes.strip() or None
         )
+    if change.tax_reserve_pct is not None:
+        if not 0 <= change.tax_reserve_pct <= 100:
+            raise ValueError("tax_reserve_pct has to be between 0 and 100")
+        config = replace(config, taxReservePct=change.tax_reserve_pct)
     if change.emergency_months is not None:
         if not 0 <= change.emergency_months <= 36:
             raise ValueError("emergency_months has to be between 0 and 36")

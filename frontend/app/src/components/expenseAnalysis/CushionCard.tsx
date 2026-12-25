@@ -9,6 +9,7 @@ import type { PocketBalance } from "@/types/expenseAnalysis"
 import { ProgressBar, SELECT_CLASS, fill } from "./shared"
 
 const MONTHS = [1, 2, 3, 4, 6, 9, 12]
+const TAX_SHARES = [0, 10, 15, 20, 25, 30, 35, 40, 45, 50]
 
 function Pocket({
   pocket,
@@ -89,6 +90,15 @@ export function CushionCard({ state }: { state: ExpenseAnalysisState }) {
     ? MONTHS
     : [...MONTHS, config.emergencyMonths].sort((a, b) => a - b)
 
+  const shares = TAX_SHARES.includes(config.taxReservePct)
+    ? TAX_SHARES
+    : [...TAX_SHARES, config.taxReservePct].sort((a, b) => a - b)
+  const planned = overview.planned_payments ?? []
+  const own = planned.reduce(
+    (left, payment) => left - payment.amount,
+    overview.cash - overview.tax_reserve,
+  )
+
   return (
     <div className="space-y-4">
       <div>
@@ -119,9 +129,32 @@ export function CushionCard({ state }: { state: ExpenseAnalysisState }) {
           ))}
         </select>
       </label>
+      <label className="flex items-center justify-between gap-3 text-sm">
+        <span>
+          {copy.taxReserve}
+          {overview.tax_reserve > 0 && (
+            <Sensitive className="block text-xs text-muted-foreground">
+              {fill(copy.taxReserved, {
+                amount: money.format(overview.tax_reserve),
+              })}
+            </Sensitive>
+          )}
+        </span>
+        <select
+          className={`${SELECT_CLASS} h-9 w-32 py-1`}
+          value={config.taxReservePct}
+          onChange={e => void configApi.setTaxReserve(Number(e.target.value))}
+        >
+          {shares.map(n => (
+            <option key={n} value={n}>
+              {n} %
+            </option>
+          ))}
+        </select>
+      </label>
       {target !== null && target > 0 && (
         <div className="space-y-1.5">
-          <ProgressBar pct={(overview.cash / target) * 100} color="#22c55e" />
+          <ProgressBar pct={(own / target) * 100} color="#22c55e" />
           <p className="text-xs text-muted-foreground">
             <Sensitive className="text-muted-foreground">
               {(overview.investable_cash ?? 0) > 0
@@ -130,11 +163,32 @@ export function CushionCard({ state }: { state: ExpenseAnalysisState }) {
                     target: money.format(target),
                   })
                 : fill(copy.below, {
-                    amount: money.format(target - overview.cash),
+                    amount: money.format(target - own),
                     target: money.format(target),
                   })}
             </Sensitive>
           </p>
+        </div>
+      )}
+      {planned.length > 0 && (
+        <div className="border-t pt-3 text-sm">
+          <p className="font-medium">{copy.planned}</p>
+          <ul className="mt-1 space-y-1">
+            {planned.map((payment, i) => (
+              <li key={i} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  {payment.name}
+                  {payment.day && (
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {money.formatDay(payment.day)}
+                    </span>
+                  )}
+                </span>
+                <Sensitive>{money.format(payment.amount)}</Sensitive>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {overview.savings_pockets.length > 0 && (

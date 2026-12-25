@@ -4666,7 +4666,8 @@
       "paidOf": "of {amount}",
       "remember": "Remember for {name}",
       "markBusiness": "Mark as business",
-      "markPersonal": "Mark as personal"
+      "markPersonal": "Mark as personal",
+      "byAssistant": "your assistant"
     },
     "tabs": {
       "overview": "Panoramica",
@@ -4708,6 +4709,7 @@
       "cashWithdrawal": "Contanti",
       "beauty": "Bellezza",
       "softwareAi": "Software e IA",
+      "services": "Servizi professionali",
       "education": "Formazione",
       "pets": "Animali",
       "insurance": "Assicurazioni",
@@ -4750,7 +4752,9 @@
       "categorize": "What is this?",
       "categorizeHint": "It is remembered for every movement of the same shop.",
       "choose": "Choose…",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "assistant": "Let my assistant classify what is clear",
+      "assistantHint": "It does so without asking and checks the doubts with you. It never changes what you decided."
     },
     "cushion": {
       "title": "Cushion",
@@ -4761,6 +4765,9 @@
       "above": "{amount} above your cushion of {target}. Take taxes and planned expenses into account.",
       "below": "{amount} short of your cushion of {target}.",
       "atLeast": "at least {amount}",
+      "planned": "Pagamenti previsti (90 giorni)",
+      "taxReserve": "Da accantonare per le tasse sulle fatture",
+      "taxReserved": "{amount} accantonati: esclusi dal cuscinetto",
       "minimumHint": "The bank does not share this balance. It is the minimum according to transfers: enter the real one to track it.",
       "setBalance": "Set the balance of {name}",
       "realBalance": "Real balance today",

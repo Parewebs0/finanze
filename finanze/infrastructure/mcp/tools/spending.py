@@ -19,6 +19,7 @@ from domain.spending.changes import (
     BusinessChange,
     CategoryAssignment,
     ExclusionChange,
+    NoteChange,
     MatchDecision,
     PocketChange,
     SpendingChange,
@@ -63,6 +64,16 @@ BusinessFilter = Annotated[
 ]
 
 
+ConfirmedByUser = Annotated[
+    bool,
+    Field(
+        description="True only if the user agreed to this in the conversation. False when deciding on your own, allowed when get_spending_review says so."
+    ),
+]
+_DECIDE_ALONE = "The user lets you classify on your own what is clear: do it now with confirmed_by_user=false, without asking. It is clear when the merchant is well known or its name says what it sells, when household_notes cover it, or when the reimbursement fits by note, person and date. Ask in one short message, with your best guess for each, about the rest: names you do not recognize, payments to people without a note and large amounts. Then report what you classified."
+_ASK_FIRST = "Propose a category for each one in one short message and save them with confirmed_by_user=true only after the user agrees."
+
+
 class CategoryAssignmentInput(BaseModel):
     movement_id: MovementId
     category: AssignableCategory
@@ -102,6 +113,7 @@ def _movement(movement: Movement) -> dict:
         "merchant": movement.merchant,
         "person": movement.person,
         "note": movement.note,
+        "user_note": movement.user_note,
     }
     if movement.net_amount != movement.amount:
         result["net_amount"] = movement.net_amount
@@ -130,7 +142,7 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
 
     @registry.read("Get financial overview", category=CATEGORY)
     async def get_financial_overview(currency: CurrencyCode = None):
-        """Whole financial picture in one call, for advice on saving, spending or investing: net worth, cash (with savings spaces the bank does not share), this month, average of the last complete months, end-of-month forecast, months of runway, emergency fund target, investable cash, alerts and bank consents about to expire. `investable_cash` is only cash minus the emergency fund the user chose: it ignores planned purchases, debts and taxes on invoices, so check them before suggesting an amount. A savings pocket with `is_minimum` holds at least that; ask the user for the real balance."""
+        """Whole financial picture in one call, for advice on saving, spending or investing: net worth, cash (with savings spaces the bank does not share), this month, average of the last complete months, end-of-month forecast, months of runway, emergency fund target, investable cash, alerts and bank consents about to expire. `investable_cash` is cash minus the emergency fund, `tax_reserve` and `planned_payments` (one-off expenses of the next 90 days saved with save_pending_flow): ask for the ones that are missing before suggesting an amount. `cash` already includes the savings spaces, so taxes kept in one of them are subtracted once; do not add the same taxes as a planned payment too. A `tax_reserve` of 0 with invoices received means the user has not chosen a share: ask. A savings pocket with `is_minimum` holds at least that; ask the user for the real balance."""
         return await ucs.spending.overview(await resolve_currency(ucs, currency))
 
     @registry.read("Get spending analysis", category=CATEGORY)
@@ -139,11 +151,24 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
         to_date: ToDate = None,
         entities: EntityIds = None,
         currency: CurrencyCode = None,
+        category: Annotated[
+            Optional[AnyCategory],
+            Field(
+                description="Only for top_merchants: who the money of this category went to, such as familyFriends."
+            ),
+        ] = None,
         business: BusinessFilter = None,
     ):
-        """Income, spending and saving of a period against the previous one (the same days of the months before, when it starts on the 1st), same figures as the app: by category, 50/30/20 rule, budgets, fixed monthly charges, top merchants and 12-month evolution. Defaults to the current month. `consumption` is what was really spent: own transfers and investments are left out and what friends or shops paid back is already discounted (`reimbursed`). `saved` = income - consumption, `invested` is part of it. A paycheck received in the last 5 days of a month counts for the next one. Percentages are 0-100. Check data_quality first: with a high uncategorized_pct or a recent first_movement, say that conclusions are provisional."""
+        """Income, spending and saving of a period against the previous one (the same days of the months before, when it starts on the 1st; `previous` is missing when a main bank has no data for them), same figures as the app: by category, 50/30/20 rule, budgets, fixed monthly charges, top merchants and 12-month evolution. Defaults to the current month. `consumption` is what was really spent: own transfers and investments are left out and what friends or shops paid back is already discounted (`reimbursed`). `saved` = income - consumption, `invested` is part of it. A paycheck received in the last 5 days of a month counts for the next one. Percentages are 0-100. Check data_quality first: with a high uncategorized_pct say that conclusions are provisional, and do not compare with periods before complete_since, when a main bank has no data yet."""
         result = await ucs.spending.analyze(
-            await query(from_date, to_date, currency, entities, business=business)
+            await query(
+                from_date,
+                to_date,
+                currency,
+                entities,
+                business=business,
+                category=category,
+            )
         )
         # Only charts need them
         result.daily = []
@@ -158,7 +183,7 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
         currency: CurrencyCode = None,
         business: BusinessFilter = None,
     ):
-        """Income, consumption, invested, saved and spending by category of each month. Months before data_quality.first_movement of get_spending_analysis are empty because there is no data, not because nothing was spent."""
+        """Income, consumption, invested, saved and spending by category of each month. Months before data_quality.complete_since of get_spending_analysis lack the data of some bank: they are not cheap months."""
         return await ucs.spending.trends(
             await query(None, to_date, currency, entities, business=business), months
         )
@@ -177,7 +202,9 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
         ] = None,
         search: Annotated[
             Optional[str],
-            Field(description="Text in the merchant, person, note or concept."),
+            Field(
+                description="Text in the merchant, person, note, concept or user_note."
+            ),
         ] = None,
         min_amount: Annotated[
             Optional[float], Field(ge=0, description="Minimum amount, unsigned.")
@@ -188,7 +215,7 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
         page: Page = 1,
         limit: Annotated[int, Field(ge=1, le=200)] = 100,
     ):
-        """Bank movements behind the analysis, newest first. Negative amounts are outflows. `net_amount` appears when part was paid back, and `matches` says by which movement. `category_source` tells where the category comes from: user, merchant (learned), rule (built in), label, match, type or none. Defaults to the current month."""
+        """Bank movements behind the analysis, newest first. Negative amounts are outflows. `net_amount` appears when part was paid back, and `matches` says by which movement. `category_source` tells where the category comes from: user, assistant, merchant (learned from the user), rule (built in), label, match, type or none. Defaults to the current month."""
         base = await query(from_date, to_date, currency, entities, business=business)
         words = normalize_text(search) if search else None
         found = [
@@ -198,7 +225,10 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             and (min_amount is None or abs(m.amount) >= min_amount)
             and (
                 not words
-                or words in normalize_text(" ".join(filter(None, [m.concept, m.party])))
+                or words
+                in normalize_text(
+                    " ".join(filter(None, [m.concept, m.party, m.user_note]))
+                )
             )
         ]
         offset = (page - 1) * limit
@@ -218,11 +248,17 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
         to_date: ToDate = None,
         currency: CurrencyCode = None,
     ):
-        """What is waiting for a decision, last 3 months by default: uncategorized merchants, probable reimbursements (score 0-1) to confirm or reject, money received from people that matches nothing, and large payments to people with no purpose. Propose answers to the user using get_spending_profile, and save them only after they agree."""
+        """What is waiting for a decision, last 3 months by default: uncategorized merchants, probable reimbursements (score 0-1) to confirm or reject, money received from people that matches nothing, and large payments to people with no purpose. Read get_spending_profile for the criteria and follow how_to_decide, set by the user: it says whether you can save what is clear or have to ask first."""
         end = to_date or datetime.now(tzlocal()).date()
         start = from_date or end - relativedelta(months=3)
         result = await ucs.spending.review(await query(start, end, currency))
+        config = await ucs.spending.config()
+        if not registry.writes_enabled:
+            guidance = "Changes are disabled: tell the user what is pending."
+        else:
+            guidance = _DECIDE_ALONE if config.assistantReview else _ASK_FIRST
         return {
+            "how_to_decide": guidance,
             "uncategorized_merchants": result.merchants,
             "suggested_reimbursements": [
                 {
@@ -295,11 +331,13 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             list[CategoryAssignmentInput],
             Field(min_length=1, max_length=MAX_ASSIGNMENTS),
         ],
+        confirmed_by_user: ConfirmedByUser = False,
     ):
-        """Set the category of movements and, for shops, remember it for the merchant: one assignment per merchant is enough. Read get_spending_profile first and leave uncategorized what is not clear."""
+        """Set the category of movements and, for shops, remember it for the merchant: one assignment per merchant is enough. Read get_spending_profile first and leave uncategorized what is not clear. What the user decided cannot be changed without their agreement."""
         await ucs.spending.update(
             SpendingChange(
-                categories=[CategoryAssignment(**a.model_dump()) for a in assignments]
+                by_assistant=not confirmed_by_user,
+                categories=[CategoryAssignment(**a.model_dump()) for a in assignments],
             )
         )
         return {"categorized": len(assignments)}
@@ -307,21 +345,42 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
     @registry.write("Match spending reimbursement", category=CATEGORY, idempotent=True)
     async def match_spending_reimbursement(
         received_id: MovementId,
-        expense_id: Annotated[
-            Optional[str],
+        expense_ids: Annotated[
+            Optional[list[MovementId]],
             Field(
-                description="Expense it pays back. Omit it to say it is not a reimbursement."
+                max_length=20,
+                description="Expenses it pays back, all of them when one payment covers several bills. Replaces what was decided before. Omit it to say it is not a reimbursement.",
             ),
         ] = None,
         forget: Annotated[
             bool, Field(description="Undo a previous decision about it.")
         ] = False,
+        reject: Annotated[
+            bool,
+            Field(
+                description="Only those expense_ids are not what it pays back: it may still be the reimbursement of another one."
+            ),
+        ] = False,
+        confirmed_by_user: ConfirmedByUser = False,
     ):
-        """Say which expense some received money pays back, so only the own part counts as spending."""
+        """Say which expenses some received money pays back, so only the own part counts as spending. After confirming the same person and note twice, the next ones are matched alone."""
+        if reject and not expense_ids:
+            raise ToolError("expense_ids is needed to reject.")
+        ids = [None] if forget or not expense_ids else expense_ids
         await ucs.spending.update(
-            SpendingChange(matches=[MatchDecision(received_id, expense_id, forget)])
+            SpendingChange(
+                by_assistant=not confirmed_by_user,
+                matches=[
+                    MatchDecision(received_id, item, forget, reject, keep_others=i > 0)
+                    for i, item in enumerate(ids)
+                ],
+            )
         )
-        return {"received_id": received_id, "expense_id": expense_id}
+        return {
+            "received_id": received_id,
+            "expense_ids": expense_ids,
+            "rejected": reject,
+        }
 
     @registry.write("Split spending movement", category=CATEGORY, idempotent=True)
     async def split_spending_movement(
@@ -342,6 +401,18 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             )
         )
         return {"movement_id": movement_id, "parts": len(parts)}
+
+    @registry.write("Set movement note", category=CATEGORY, idempotent=True)
+    async def set_movement_note(
+        movement_id: MovementId,
+        note: Annotated[
+            Optional[str],
+            Field(max_length=200, description="Omit it to remove the note."),
+        ] = None,
+    ):
+        """Save in a few words what the user says a movement was ("phone", "van rental"). It appears in the app and as `user_note`. Save it when the user explains a movement in the conversation, along with its category."""
+        await ucs.spending.update(SpendingChange(notes=[NoteChange(movement_id, note)]))
+        return {"movement_id": movement_id, "note": note}
 
     @registry.write("Exclude spending movement", category=CATEGORY, idempotent=True)
     async def exclude_spending_movement(
@@ -404,6 +475,14 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             ),
         ] = None,
         emergency_fund_months: Annotated[Optional[float], Field(ge=0, le=36)] = None,
+        tax_reserve_pct: Annotated[
+            Optional[float],
+            Field(
+                ge=0,
+                le=100,
+                description="Share of the invoices received to keep for VAT and income tax, chosen by the user.",
+            ),
+        ] = None,
         savings_pocket: Annotated[
             Optional[str],
             Field(description="Name of a savings space, see get_financial_overview."),
@@ -421,6 +500,7 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
                 context=household_notes,
                 investment_notes=investment_notes,
                 emergency_months=emergency_fund_months,
+                tax_reserve_pct=tax_reserve_pct,
                 pockets=[PocketChange(savings_pocket, savings_pocket_balance)]
                 if savings_pocket
                 else [],
@@ -430,5 +510,6 @@ def register(registry: ToolRegistry, ucs: McpUseCases):
             "household_notes": config.context,
             "investment_notes": config.investmentNotes,
             "emergency_fund_months": config.emergencyMonths,
+            "tax_reserve_pct": config.taxReservePct,
             "savings_pockets": config.savingsPockets,
         }
